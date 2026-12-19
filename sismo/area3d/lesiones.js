@@ -1,0 +1,59 @@
+/* Illustrative surface lesions and debris, driven by cumulative conditional damage. */
+export function surfaceDamageShader(samples){return `
+vec2 lesionSiteData(float parcel){float index=floor(parcel+.5);return texture(u_sites,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_site_rows)).rg;}
+float crackSegment(vec2 p,vec2 a,vec2 b){vec2 v=b-a;float h=clamp(dot(p-a,v)/max(dot(v,v),0.00001),0.0,1.0);return length(p-a-v*h);}
+float lesionHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
+ // The original photos already include sun and shadows. Apply one soft
+ // luminance curve to all mesh fragments, including those without floor data.
+ vec3 basePhoto=max(material.diffuse,vec3(0.0));
+ float photoY=dot(basePhoto,vec3(.2126,.7152,.0722));
+ float mid=sqrt(clamp(photoY,0.0,1.0));
+ float tone=mid+.22*mid*(1.0-mid)*(mid-.46);
+ float ratio=clamp(tone*tone/max(photoY,.00001),.86,1.09);
+ vec3 graded=mix(vec3(photoY),basePhoto,1.045)*ratio;
+ material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
+ float profile=fsInput.attributes.profile,q=fsInput.attributes.floor_q;
+ if(profile<0.0||q<0.15)return;
+ float damageRow=profile;if(u_spatial>.5&&fsInput.attributes.parcel>=0.0)damageRow=lesionSiteData(fsInput.attributes.parcel).g;
+ if(damageRow<0.0)return;
+ vec4 data=texture(u_damage,vec2((floor(u_damage_sample)+0.5)/${samples}.0,(damageRow+0.5)/u_damage_rows));
+ float ds=floor(data.r*255.0+0.5),progress=data.b,target=floor(data.a*255.0+0.5);
+ if(u_show_damage>0.5){vec3 tint=vec3(.27,.58,.43);if(ds>.5)tint=vec3(.92,.72,.20);if(ds>1.5)tint=vec3(.94,.34,.09);if(ds>2.5)tint=vec3(.72,.08,.055);if(ds>3.5)tint=vec3(.38,.035,.19);material.diffuse=mix(material.diffuse,tint,ds>.5?.23:.035);}
+ if(u_cracks<.5||progress<.005||target<.5)return;
+ vec3 p=fsInput.attributes.positionMC;
+ vec3 normal=normalize(cross(dFdx(p),dFdy(p)));vec3 an=abs(normal);
+ vec2 surface=an.z>.65?p.xy:(an.x>an.y?p.yz:p.xz);
+ vec2 cellSize=vec2(4.7,3.2);vec2 cell=floor(surface/cellSize);vec2 local=(fract(surface/cellSize)-.5)*cellSize;
+ float parcel=floor(fsInput.attributes.parcel+.5);float seed=lesionHash(cell+vec2(parcel*.137,parcel*.073));
+ float seed2=lesionHash(cell.yx+vec2(parcel*.091+4.2,1.7));float activation=clamp((progress-seed*.52)*2.1,0.0,1.0);
+ if(activation<.001)return;
+ float signX=seed>.5?1.0:-1.0;vec2 dir=normalize(vec2(signX*(.6+seed2),.85));vec2 side=vec2(-dir.y,dir.x);vec2 center=vec2((seed2-.5)*.9,(seed-.5)*.4);
+ float lengthM=(.65+seed2*.7)*(.65+target*.14);vec2 a=center-dir*lengthM;vec2 b=center-dir*lengthM*.4+side*(seed-.5)*.5;vec2 c=center+side*(seed2-.5)*.55;vec2 d=center+dir*lengthM*.45-side*(seed-.5)*.2;vec2 e=center+dir*lengthM;
+ vec2 growing=mix(a,e,activation);float endMask=1.0-smoothstep(dot(growing-a,dir),dot(growing-a,dir)+.12,dot(local-a,dir));
+ float distanceM=min(min(crackSegment(local,a,b),crackSegment(local,b,c)),min(crackSegment(local,c,d),crackSegment(local,d,e)));
+ float branch=crackSegment(local,c,c+side*lengthM*.55+dir*lengthM*.35);if(target>1.5&&activation>.45)distanceM=min(distanceM,branch);
+ float pixel=max(fwidth(surface.x),fwidth(surface.y));float physicalWidth=(.006+target*.004)*u_lesion_scale*(.25+.75*activation);float width=max(physicalWidth,pixel*.58);
+ float fissure=(1.0-smoothstep(width,width+pixel*.85,distanceM))*endMask;
+ float chipWidth=(.025+target*.028)*activation*u_lesion_scale;float chipped=1.0-smoothstep(chipWidth,chipWidth+pixel*.45,distanceM+sin(surface.x*27.0+surface.y*19.0)*physicalWidth*.7);
+ chipped*=endMask*smoothstep(.35,.9,activation)*step(1.5,target);
+ vec3 substrate=mix(vec3(.48,.29,.19),vec3(.55,.52,.45),seed);material.diffuse=mix(material.diffuse,substrate,chipped*.68);material.diffuse=mix(material.diffuse,vec3(.045,.036,.028),fissure*.94);
+}`;}
+export class IllustrativeDebris{
+ constructor(C,viewer,metadata,response){this.C=C;this.viewer=viewer;this.meta=metadata;this.response=response;this.lookup=new Map(metadata.profiles.map(p=>[p.scenario+'/'+(p.parcel===undefined?'p'+p.profile:'s'+p.parcel),p]));this.collection=viewer.scene.primitives.add(new C.BillboardCollection({scene:viewer.scene}));this.pool=[];this.active=0;this.anchorCache=new Map();const canvas=document.createElement('canvas');canvas.width=24;canvas.height=24;const x=canvas.getContext('2d');x.fillStyle='#d4c5ac';x.beginPath();x.moveTo(3,3);x.lineTo(21,7);x.lineTo(16,22);x.lineTo(5,17);x.closePath();x.fill();x.strokeStyle='#796e5b';x.lineWidth=2;x.stroke();this.sprite=canvas;
+  for(let i=0;i<160;i++)this.pool.push(this.collection.add({image:canvas,show:false,width:5,height:5,color:C.Color.WHITE,position:new C.Cartesian3(),disableDepthTestDistance:0}));
+ }
+ update({time,scenario,matrix,tiles,enabled,amp,ground=[0,0],groundAt=null}){this.collection.modelMatrix=matrix;this.active=0;for(const b of this.pool)b.show=false;if(!enabled||time<=0)return;
+  const C=this.C,anchors=new Map();for(const tile of tiles){for(const a of tile.anchors??[]){const old=anchors.get(a.parcel);if(!old||tile.radius<old.radius)anchors.set(a.parcel,{...a,radius:tile.radius});}}
+  for(const a of anchors.values()){
+   if(this.active>=this.pool.length)break;const profile=this.lookup.get(scenario+'/s'+a.parcel)??this.lookup.get(scenario+'/p'+a.profile);if(!profile||profile.target_state<2)continue;
+   const world=C.Matrix4.multiplyByPoint(matrix,C.Cartesian3.fromArray(a.position),new C.Cartesian3());if(C.Cartesian3.distance(world,this.viewer.camera.positionWC)>650)continue;
+   for(const event of profile.debris_events_s){const count=profile.target_state>=3?4:2;for(let k=0;k<count;k++){
+    const delay=k*.11+(a.parcel%7)*.035,age=time-event-delay;if(age<0||age>1.45||this.active>=this.pool.length)continue;
+    const q=a.q,lo=Math.floor(q),hi=Math.min(8,lo+1),fraction=q-lo,ue=this.response(a.profile,lo,event,a.parcel),un=this.response(a.profile,hi,event,a.parcel),factor=profile.response_scale??1,e=(ue[0]*(1-fraction)+un[0]*fraction)*factor,n=(ue[1]*(1-fraction)+un[1]*fraction)*factor;
+    const localGround=groundAt?groundAt(a.parcel):ground.map(v=>v*factor);const velocity=.35+(a.parcel%5)*.08+k*.13,z=a.position[2]+.15+(.2+k*.1)*age-4.905*age*age;
+    const billboard=this.pool[this.active++];billboard.show=true;billboard.position=new C.Cartesian3(a.position[0]+(e+localGround[0]-ground[0])*amp+a.normal[0]*velocity*age,a.position[1]+(n+localGround[1]-ground[1])*amp+a.normal[1]*velocity*age,z);billboard.rotation=(a.parcel*.3+k)*age;billboard.color=C.Color.fromAlpha(C.Color.WHITE,Math.min(1,(1.45-age)*2));billboard.width=4+Math.min(3,profile.target_state);billboard.height=3+Math.min(3,profile.target_state);
+   }}
+  }
+ }
+}
