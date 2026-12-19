@@ -6,11 +6,119 @@ const $=id=>document.getElementById(id);
 let block,manifest,data,selectedId,playing=false,time=0,last=performance.now(),lastPaint=0,amplification=10,speed=1;
 let scene,camera,renderer,controls,groundGroup,buildings=new Map(),currentGround=[0,0],currentResponses={};
 let originalMesh,photoParts=[],genericGround=[],textureMode=true;
-let auxiliary,auxiliaryBank,auxiliaryGround,auxiliaryCase;
+let auxiliary,auxiliaryBank,auxiliaryGround,auxiliaryCase,structuralLimits;
+let demoBuilding=null,demoStart=4;
+const baseResponses=new Map(),failureCache=new WeakMap();
+const failureNow=new Map();
+const dustSprites=[],debrisPieces=[];
 const auxiliaryIds=new Set(),auxiliaryCases=new Map();
 let types, alternate=null, alternateProfile=null, revision=0;
 const bankCache=new Map();
-const activeResponse=id=>id===selectedId&&alternate?alternate:data.responses[id];
+const activeResponse=id=>id===selectedId&&alternate?alternate:baseResponses.get(id)??data.responses[id];
+function familyFor(id){
+ if(id===selectedId&&alternateProfile){
+  return Math.max(0,['Rígido','Intermedio','Flexible'].indexOf(alternateProfile.family));
+ }
+ return buildings.get(id)?.estimatedFamily??1;
+}
+function failureStage(id,r,time){
+ const item=buildings.get(id),family=familyFor(id),floors=item.b.floors;
+ let record=failureCache.get(r);
+ if(!record){
+  const limits=structuralLimits[(floors-1)*3+family],height=floors*item.b.story_height_m;
+  const crossing=threshold=>r.relative_e_m.findIndex((e,i)=>Math.hypot(e.at(-1),r.relative_n_m[i].at(-1))/height>=threshold);
+  const onset=crossing(limits[0]),moderate=crossing(limits[1]),partial=crossing(limits[2]),complete=crossing(limits[3]);
+  record={onset:onset<0?Infinity:onset*data.dt_s,moderate:moderate<0?Infinity:moderate*data.dt_s,partial:partial<0?Infinity:partial*data.dt_s,complete:complete<0?Infinity:complete*data.dt_s};
+  failureCache.set(r,record);
+ }
+ const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const partial=Math.max(smooth((time-record.partial)/2.2),id===demoBuilding?smooth((time-demoStart)/1.7):0);
+ const complete=Math.max(smooth((time-record.complete)/3.6),id===demoBuilding?smooth((time-demoStart-1.7)/3.2):0);
+ const cracking=Math.max(smooth((time-record.onset)/1.2)*.45,smooth((time-record.moderate)/1.7)*.75,partial,complete);
+ return {partial,complete,family,cracking,age:time-Math.min(record.partial,id===demoBuilding?demoStart:Infinity)};
+}
+function photographicMaterial(texture){
+ const damageUniform={value:0};
+ const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,toneMapped:false});
+ material.userData.damage=damageUniform;
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uCracking=damageUniform;
+  shader.vertexShader='varying vec3 localSurface;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalSurface=position;');
+  shader.fragmentShader='varying vec3 localSurface; uniform float uCracking;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   if(uCracking>0.0){
+    vec3 direction=abs(normalize(cross(dFdx(localSurface),dFdy(localSurface))));
+    vec2 p=direction.y>.65?localSurface.xz:(direction.x>direction.z?localSurface.zy:localSurface.xy);
+    float line=abs(fract(.62*p.x-.39*p.y+.08*sin(7.0*p.y))-.5);
+    float width=.008+uCracking*.025,aa=max(.007,fwidth(line));
+    float crack=(1.0-smoothstep(width,width+aa,line))*uCracking;
+    float chipped=(1.0-smoothstep(width*3.0,width*3.0+aa,line))*smoothstep(.58,1.0,uCracking);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.36,.29),chipped*.6);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.044,.034),crack*.9);
+   }`);
+ };
+ return material;
+}
+function createFailureEffects(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d'),g=ctx.createRadialGradient(64,64,3,64,64,64);
+ g.addColorStop(0,'rgba(191,174,150,.55)');g.addColorStop(.5,'rgba(168,151,130,.4)');g.addColorStop(1,'rgba(163,145,123,0)');
+ ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const geometry=new THREE.DodecahedronGeometry(.27,0),debrisMaterial=new THREE.MeshLambertMaterial({color:'#a89d8c'});
+ for(let k=0;k<48;k++){
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false,opacity:0}));
+  const chunk=new THREE.Mesh(geometry,debrisMaterial);
+  sprite.visible=chunk.visible=false;groundGroup.add(sprite,chunk);dustSprites.push(sprite);debrisPieces.push(chunk);
+ }
+}
+function paintFailureEffects(){
+ dustSprites.forEach(p=>p.visible=false);debrisPieces.forEach(p=>p.visible=false);
+ if(!$('collapse').checked)return;
+ let count=0;
+ for(const [id,failure] of failureNow){
+  if(failure.partial<=0||failure.age<0)continue;
+  const item=buildings.get(id),x=item.center[0],z=-item.center[1],height=item.b.height_m;
+  for(let k=0;k<8&&count<dustSprites.length;k++,count++){
+   const age=failure.age-.12*k;if(age<0)continue;
+   const angle=k*2.4,travel=Math.min(age,2.4),dust=dustSprites[count],chip=debrisPieces[count];
+   dust.visible=age<9;dust.position.set(x+Math.cos(angle)*age,1.3+age*.4,z+Math.sin(angle)*age);
+   dust.scale.setScalar(3+age*1.6);dust.material.opacity=Math.max(0,.7*(1-age/9));
+   chip.visible=true;chip.position.set(x+Math.cos(angle)*travel*1.4,.25+Math.max(0,height*(.35+k*.06)-4.905*age*age),z+Math.sin(angle)*travel*1.4);
+   chip.rotation.set(age*1.8,angle,age*.7);
+  }
+ }
+}
+function failureOffset(id,q,x,y,z,height,floors){
+ const state=failureNow.get(id);
+ if(!state||q<=.05||!$('collapse').checked)return [0,0,0];
+ const {partial,complete,family}=state;
+ if(partial<=0&&complete<=0)return [0,0,0];
+ const item=buildings.get(id),u=Math.min(1,q/floors),top=u*height;
+ const seed=Number(id.replace(/\D/g,''))||1,angle=seed*2.39996;
+ const loss=Math.min(.94*top,top*(partial*(family===0?.39:family===1?.30:.17)*(1-complete)+complete*(family===0?.87:family===1?.84:.76)));
+ const sway=top*(partial*(family===2?.18:.075)+complete*.19),spread=complete*u*(family===0?.48:.26);
+ return [Math.cos(angle)*sway+(x-item.center[0])*spread,-loss,Math.sin(angle)*sway+(z+item.center[1])*spread];
+}
+function addBaseResponses(id){
+ baseResponses.clear();
+ if(!auxiliaryBank)return;
+ for(const [key,item] of buildings){
+  const east=item.center[0]+originalMesh.origin_utm_m[0]-auxiliary.origin_utm_m[0],north=item.center[1]+originalMesh.origin_utm_m[1]-auxiliary.origin_utm_m[1];
+  const x=Math.floor(east-auxiliary.west),y=Math.floor(auxiliary.north-north);
+  const footprint=x>=0&&y>=0&&x<auxiliary.width&&y<auxiliary.height?auxiliary.grid[y*auxiliary.width+x]:0;
+  const family=footprint?auxiliary.rows[footprint-1][0]%3:1;
+  item.estimatedFamily=family;
+  const site=types.assignments[key],profile=(site.floors-1)*3+family,pga=site.pga[id];
+  const e=[],n=[];
+  for(let t=0;t<types.samples;t++){
+   const offset=((site.group*24+profile)*types.samples+t)*18;
+   const east=[],north=[];
+   for(let f=1;f<=site.floors;f++){east.push(auxiliaryBank[offset+f*2]*pga);north.push(auxiliaryBank[offset+f*2+1]*pga);}
+   e.push(east);n.push(north);
+  }
+  baseResponses.set(key,{...data.responses[key],relative_e_m:e,relative_n_m:n});
+ }
+}
 async function compare(){
  const request=++revision;
  const mode=$('typology').value,id=selectedId;
@@ -45,7 +153,7 @@ async function compare(){
 }
 function renderComparison(){
  if(!data||!selectedId)return;
- const active=activeResponse(selectedId), original=data.responses[selectedId];
+ const active=activeResponse(selectedId), original=baseResponses.get(selectedId)??data.responses[selectedId];
  const height=buildings.get(selectedId).b.story_height_m;
  const measure=r=>{
   let roof=0,drift=0;
@@ -114,19 +222,19 @@ function initScene(){
   for(const p of block.parcels){groundGroup.add(slabMesh(p.polygon,-.14,'#a7aaa1',.12));groundGroup.add(linePolygon(p.polygon,.005,'#d4d9cb',.8));}
   // Roads/markings and parcels all move with the same ground plate.
   for(const side of [-1,1])for(let i=-45;i<50;i+=9){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(3,.18),new THREE.MeshBasicMaterial({color:'#e4e1cb'}));stripe.rotation.x=-Math.PI/2;stripe.position.set(i,-.16,side*(d/2+7));groundGroup.add(stripe);const stripe2=stripe.clone();stripe2.rotation.z=Math.PI/2;stripe2.position.set(side*(w/2+7),-.16,i);groundGroup.add(stripe2);}
-  genericGround=[...groundGroup.children];block.buildings.forEach(buildPrototype);
+  genericGround=[...groundGroup.children];block.buildings.forEach(buildPrototype);createFailureEffects();
   for(const x of [-1,1])for(const z of [-1,1]){const marker=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,2,10),new THREE.MeshStandardMaterial({color:'#f1f6f6'}));marker.position.set(x*(w/2+18),-.7,z*(d/2+18));scene.add(marker);}
   const north=makeLabel('N ↑');north.position.set(-w/2-12,3,-d/2-17);north.scale.set(8,3.2,1);scene.add(north);
   const fixed=makeLabel('FIJO');fixed.position.set(w/2+17,2,d/2+17);fixed.scale.set(8,3.2,1);scene.add(fixed);
   const resize=()=>{const rect=$('viewport').getBoundingClientRect();renderer.setSize(rect.width,rect.height,false);camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();drawTrace();};new ResizeObserver(resize).observe($('viewport'));resize();
   let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(textureMode?photoParts.filter(p=>p.mesh.userData.id).map(p=>p.mesh):[...buildings.values()].map(v=>v.mesh))[0];if(hit)selectBuilding(hit.object.userData.id);});
 }
-function deform(object,base,item,ue,un){const a=object.geometry.attributes.position.array,h=item.b.story_height_m,n=item.b.floors;for(let i=0;i<a.length;i+=3){const q=Math.max(0,Math.min(n,base[i+1]/h)),lo=Math.floor(q),hi=Math.min(n,lo+1),f=q-lo,e=(ue[lo]??0)*(1-f)+(ue[hi]??0)*f,north=(un[lo]??0)*(1-f)+(un[hi]??0)*f;a[i]=base[i]+(e+(item.groundOffset?.[0]??0))*amplification;a[i+1]=base[i+1];a[i+2]=base[i+2]-(north+(item.groundOffset?.[1]??0))*amplification;}object.geometry.attributes.position.needsUpdate=true;}
+function deform(object,base,item,ue,un){const a=object.geometry.attributes.position.array,h=item.b.story_height_m,n=item.b.floors;for(let i=0;i<a.length;i+=3){const q=Math.max(0,Math.min(n,base[i+1]/h)),lo=Math.floor(q),hi=Math.min(n,lo+1),f=q-lo,e=(ue[lo]??0)*(1-f)+(ue[hi]??0)*f,north=(un[lo]??0)*(1-f)+(un[hi]??0)*f;const collapse=failureOffset(item.b.id,q,base[i],base[i+1],base[i+2],item.b.height_m,n);a[i]=base[i]+(e+(item.groundOffset?.[0]??0))*amplification+collapse[0];a[i+1]=base[i+1]+collapse[1];a[i+2]=base[i+2]-(north+(item.groundOffset?.[1]??0))*amplification+collapse[2];}object.geometry.attributes.position.needsUpdate=true;}
 function applyTime(){
   if(!data||!groundGroup)return;
   const ge=at(data.ground_e_m,time),gn=at(data.ground_n_m,time);currentGround=[ge,gn];groundGroup.position.set(ge*amplification,0,-gn*amplification);
-  currentResponses={};for(const [id,item] of buildings){const r=activeResponse(id),ue=[0],un=[0];for(let k=1;k<=item.b.floors;k++){ue.push(floorAt(r.relative_e_m,time,k));un.push(floorAt(r.relative_n_m,time,k));}item.groundOffset=r.local_ground_e_m?[at(r.local_ground_e_m,time)-ge,at(r.local_ground_n_m,time)-gn]:[0,0];currentResponses[id]={ue,un,groundOffset:item.groundOffset};deform(item.mesh,item.base,item,ue,un);deform(item.edges,item.edgeBase,item,ue,un);item.label.position.set(item.center[0]+(ue.at(-1)+item.groundOffset[0])*amplification,(textureMode?item.photoRoofY:item.b.height_m)+2,-item.center[1]-(un.at(-1)+item.groundOffset[1])*amplification);item.ghost.visible=!textureMode&&id===selectedId&&$('ghost').checked;}
-  if(textureMode)deformPhotos();
+  currentResponses={};failureNow.clear();for(const [id,item] of buildings){const r=activeResponse(id),ue=[0],un=[0];failureNow.set(id,failureStage(id,r,time));for(let k=1;k<=item.b.floors;k++){ue.push(floorAt(r.relative_e_m,time,k));un.push(floorAt(r.relative_n_m,time,k));}item.groundOffset=r.local_ground_e_m?[at(r.local_ground_e_m,time)-ge,at(r.local_ground_n_m,time)-gn]:[0,0];currentResponses[id]={ue,un,groundOffset:item.groundOffset};deform(item.mesh,item.base,item,ue,un);deform(item.edges,item.edgeBase,item,ue,un);item.label.position.set(item.center[0]+(ue.at(-1)+item.groundOffset[0])*amplification,(textureMode?item.photoRoofY:item.b.height_m)+2,-item.center[1]-(un.at(-1)+item.groundOffset[1])*amplification);item.ghost.visible=!textureMode&&id===selectedId&&$('ghost').checked;}
+  if(textureMode)deformPhotos();paintFailureEffects();
   $('ground-value').textContent=(ge*100).toFixed(2)+' / '+(gn*100).toFixed(2)+' cm';const r=currentResponses[selectedId];$('roof-value').textContent=(Math.hypot(r.ue.at(-1),r.un.at(-1))*100).toFixed(2)+' cm';$('time').value=time;$('clock').textContent=time.toFixed(2)+' / '+data.duration_s.toFixed(2)+' s';drawTrace();
 }
 function selectBuilding(id,keepHypothesis=false){
@@ -135,15 +243,16 @@ function selectBuilding(id,keepHypothesis=false){
  }
  selectedId=id;
  $('typology').querySelector('[value=mamposteria]').disabled=buildings.get(id).b.floors>2;
- $('building-select').value=id;for(const [key,item] of buildings){item.mesh.material.emissive.set(key===id?'#174e4b':'#000000');item.edges.material.color.set(key===id?'#275e5d':'#283d46');}const b=buildings.get(id).b;$('selected-title').textContent=id+' · '+b.floors+' piso'+(b.floors===1?'':'s');$('properties').replaceChildren();for(const [label,value] of [['Pisos','Catastro municipal'],['Altura supuesta',b.height_m.toFixed(1)+' m'],['Período E / N',(alternateProfile?.period_e_s??b.period_e_s).toFixed(2)+' / '+(alternateProfile?.period_n_s??b.period_n_s).toFixed(2)+' s'],['Amortiguamiento','5 % supuesto'],['Rigidez del prototipo',alternateProfile?.family??b.prototype_family],['Geometría',textureMode?'Malla original, partición por predio':'Proxy del interior predial']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;$('properties').append(dt,dd);}applyTime();renderComparison();}
+ $('building-select').value=id;for(const [key,item] of buildings){item.mesh.material.emissive.set(key===id?'#174e4b':'#000000');item.edges.material.color.set(key===id?'#275e5d':'#283d46');}const b=buildings.get(id).b;$('selected-title').textContent=id+' · '+b.floors+' piso'+(b.floors===1?'':'s');$('properties').replaceChildren();for(const [label,value] of [['Pisos','Catastro municipal'],['Altura supuesta',b.height_m.toFixed(1)+' m'],['Período E / N',(alternateProfile?.period_e_s??b.period_e_s).toFixed(2)+' / '+(alternateProfile?.period_n_s??b.period_n_s).toFixed(2)+' s'],['Amortiguamiento','5 % supuesto'],['Sistema estimado',['Mampostería','Hormigón armado','Acero'][familyFor(id)]],['Geometría',textureMode?'Malla original, partición por predio':'Proxy del interior predial']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;$('properties').append(dt,dd);}applyTime();renderComparison();}
 function drawTrace(){if(!data||!selectedId)return;const canvas=$('trace'),w=canvas.clientWidth,h=135;if(!w)return;const ratio=Math.min(devicePixelRatio,2);if(canvas.width!==Math.round(w*ratio)){canvas.width=Math.round(w*ratio);canvas.height=h*ratio;}const c=canvas.getContext('2d');c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,w,h);const r=activeResponse(selectedId),n=r.relative_e_m[0].length-1;let peak=0;for(let i=0;i<data.samples;i++)peak=Math.max(peak,Math.abs(r.relative_e_m[i][n]),Math.abs(r.relative_n_m[i][n]));const bound=Math.max(.5,Math.ceil(peak*100)),left=29,right=w-8,mid=65,half=46;c.font='9px Segoe UI';c.fillStyle='#a7bac4';c.strokeStyle='#3e515c';for(const v of [-bound,0,bound]){const y=mid-v/bound*half;c.beginPath();c.moveTo(left,y);c.lineTo(right,y);c.stroke();c.fillText(String(v),2,y+3);}for(const [arr,color] of [[r.relative_e_m,'#8ed9c7'],[r.relative_n_m,'#ebc192']]){c.strokeStyle=color;c.lineWidth=1;c.beginPath();for(let i=0;i<data.samples;i++){const x=left+(right-left)*i/(data.samples-1),y=mid-arr[i][n]*100/bound*half;if(i)c.lineTo(x,y);else c.moveTo(x,y);}c.stroke();}const cursor=left+(right-left)*time/data.duration_s;c.strokeStyle='#f2f7f7';c.beginPath();c.moveTo(cursor,15);c.lineTo(cursor,113);c.stroke();c.fillStyle='#a7bac4';c.fillText('cm',2,10);c.fillText('0 s',left,129);c.fillText(data.duration_s.toFixed(1)+' s',right-31,129);}
-async function loadCase(id){stop();$('status').textContent='Cargando escenario…';document.querySelectorAll('#scenarios button').forEach(b=>b.disabled=true);try{revision++;alternate=null;alternateProfile=null;if(!caseCache.has(id)){const response=await asset(id+'.json?v=suelo-espectral-v1');if(!response.ok)throw Error('No se pudo cargar '+id);caseCache.set(id,await response.json());}data=caseCache.get(id);await loadAuxiliaryCase(id);time=0;$('time').max=data.duration_s;$('time').step=data.dt_s;$('play').disabled=false;$('reset').disabled=false;$('time').disabled=false;document.querySelectorAll('#scenarios button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));$('case-info').textContent='Mw '+data.magnitude_mw.toFixed(1)+' hipotético · PGA objetivo '+data.pga_target_g.toFixed(3)+' g de referencia · suelo espacial preliminar.';applyTime();$('status').textContent='Listo · modelo lineal con parámetros supuestos';if($('typology').value!=='base')await compare();else selectBuilding(selectedId,true);}finally{document.querySelectorAll('#scenarios button').forEach(b=>b.disabled=false);}}
-function frame(now){requestAnimationFrame(frame);const current=performance.now();if(playing&&data){time=Math.min(data.duration_s,time+Math.max(0,(current-last)/1000)*speed);if(current-lastPaint>32){applyTime();lastPaint=current;}if(time>=data.duration_s){stop();applyTime();$('status').textContent='Registro finalizado · respuesta elástica, sin daños';}}last=current;if(renderer)renderer.render(scene,camera);}
+async function loadCase(id){stop();$('status').textContent='Cargando escenario…';document.querySelectorAll('#scenarios button').forEach(b=>b.disabled=true);try{revision++;alternate=null;alternateProfile=null;if(!caseCache.has(id)){const response=await asset(id+'.json?v=suelo-espectral-v1');if(!response.ok)throw Error('No se pudo cargar '+id);caseCache.set(id,await response.json());}data=caseCache.get(id);await loadAuxiliaryCase(id);addBaseResponses(id);demoBuilding=null;time=0;$('time').max=data.duration_s;$('time').step=data.dt_s;$('play').disabled=false;$('reset').disabled=false;$('time').disabled=false;document.querySelectorAll('#scenarios button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));$('case-info').textContent='Mw '+data.magnitude_mw.toFixed(1)+' hipotético · PGA objetivo '+data.pga_target_g.toFixed(3)+' g de referencia · suelo espacial preliminar.';applyTime();$('status').textContent='Listo · modelo lineal con parámetros supuestos';if($('typology').value!=='base')await compare();else selectBuilding(selectedId,true);}finally{document.querySelectorAll('#scenarios button').forEach(b=>b.disabled=false);}}
+function frame(now){requestAnimationFrame(frame);const current=performance.now();if(playing&&data){time=Math.min(data.duration_s,time+Math.max(0,(current-last)/1000)*speed);if(current-lastPaint>32){applyTime();lastPaint=current;}if(time>=data.duration_s){stop();applyTime();$('status').textContent='Registro finalizado · fallas visuales hipotéticas';}}last=current;if(renderer)renderer.render(scene,camera);}
 function exportState(){if(!data)return;const item=buildings.get(selectedId),r=currentResponses[selectedId],positions=item.mesh.geometry.attributes.position.array;const world=i=>[positions[i]+groundGroup.position.x,positions[i+1],positions[i+2]+groundGroup.position.z];const state={kind:'hypothetical_linear_block_frame',scientific_approval:false,typology_assumption:$('typology').value,prototype_periods_s:alternateProfile?[alternateProfile.period_e_s,alternateProfile.period_n_s]:null,scenario:data.id,time_s:time,playing,amplification,camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),target:controls.target.toArray()},ground_model_m:currentGround,ground_display_m:groundGroup.position.toArray(),selected:selectedId,roof_relative_model_m:[r.ue.at(-1),r.un.at(-1)],base_vertex_rest_m:Array.from(item.base.slice(item.testBase,item.testBase+3)),base_vertex_world_m:world(item.testBase),roof_vertex_rest_m:Array.from(item.base.slice(item.testRoof,item.testRoof+3)),roof_vertex_world_m:world(item.testRoof),all_roof_relative_model_m:Object.fromEntries(Object.entries(currentResponses).map(([id,v])=>[id,[v.ue.at(-1),v.un.at(-1)]])),geometry_mode:textureMode?'original_textured_mesh':'simplified',textured_vertex_checks:textureMode?photoChecks():[],source:'Malla fotogramétrica original y catastro; partición predial y respuesta estructural hipotética'};const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='manzana-estado-'+data.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
 async function loadOriginalMesh(){
  const r=await fetch('datos/malla.json?v=foto7');if(!r.ok)throw Error('Falta la malla original preparada');originalMesh=await r.json();
- const [auxiliaryMeta,auxiliaryGrid]=await Promise.all([fetch('../area3d/datos/huellas-piloto.json?v=1'),fetch('../area3d/datos/huellas-piloto.grid.gz?v=1')]);
+ const [auxiliaryMeta,auxiliaryGrid,urbanTypes]=await Promise.all([fetch('../area3d/datos/huellas-piloto.json?v=2'),fetch('../area3d/datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3')]);
+ structuralLimits=(await urbanTypes.json()).limits;
  if(auxiliaryMeta.ok&&auxiliaryGrid.ok){
   auxiliary=await auxiliaryMeta.json();
   const bytes=await auxiliaryGrid.arrayBuffer(),compressed=new Uint8Array(bytes);
@@ -156,7 +265,7 @@ async function loadOriginalMesh(){
   const r=await fetch('datos/'+g.file+'?v=foto7');if(!r.ok)throw Error('No se pudo cargar '+g.file);const raw=new Float32Array(await r.arrayBuffer()),base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
   for(let i=0;i<g.vertices;i++){base.set(raw.subarray(i*5,i*5+3),i*3);uv.set(raw.subarray(i*5+3,i*5+5),i*2);}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(base.slice(),3).setUsage(THREE.DynamicDrawUsage));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
-  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:textures.get(g.texture),side:THREE.DoubleSide,toneMapped:false}));mesh.frustumCulled=false;mesh.userData.id=g.building;groundGroup.add(mesh);
+  const mesh=new THREE.Mesh(geo,photographicMaterial(textures.get(g.texture)));mesh.frustumCulled=false;mesh.userData.id=g.building;groundGroup.add(mesh);
   const part={mesh,base,file:g.file,id:g.building};
   if(g.building){const item=buildings.get(g.building),h=originalMesh.buildings[g.building].height_above_visual_ground_m,n=item.b.floors,plane=originalMesh.visual_ground_plane;part.q=new Float32Array(g.vertices);item.photoRoofY=item.photoRoofY??0;
    for(let i=0;i<g.vertices;i++){const x=base[i*3],y=base[i*3+1],north=-base[i*3+2],above=y-(plane[0]*x+plane[1]*north+plane[2]);part.q[i]=above<=1?0:Math.max(0,Math.min(n,above/h*n));item.photoRoofY=Math.max(item.photoRoofY,y);}
@@ -178,7 +287,7 @@ async function loadOriginalMesh(){
  }));setGeometryMode();
 }
 async function loadAuxiliaryCase(id){
- if(!auxiliaryIds.size)return;
+ if(!auxiliary)return;
  if(!auxiliaryCases.has(id)){
   const task=Promise.all([
    dataResponse('zonificacion/dinamica/'+id+'-respuestas.bin').then(r=>r.arrayBuffer()).then(b=>new Float32Array(b)),
@@ -203,21 +312,24 @@ function deformPhotos(){
   }
  }
  for(const p of photoParts){
+  p.mesh.material.userData.damage.value=$('collapse').checked&&p.id?(failureNow.get(p.id)?.cracking??0):0;
   if(!p.q)continue;
   const a=p.mesh.geometry.attributes.position.array;
   for(let i=0;i<p.q.length;i++){
    const response=p.id?currentResponses[p.id]:inferredResponses.get(p.inferred[Math.floor(i/3)]);
    if(!response)continue;
    const {ue,un,groundOffset=[0,0]}=response,q=p.q[i],lo=Math.floor(q),hi=Math.min(ue.length-1,lo+1),f=q-lo;
-   a[i*3]=p.base[i*3]+((ue[lo]??0)*(1-f)+(ue[hi]??0)*f+groundOffset[0])*amplification;
-   a[i*3+2]=p.base[i*3+2]-((un[lo]??0)*(1-f)+(un[hi]??0)*f+groundOffset[1])*amplification;
+   const collapse=p.id?failureOffset(p.id,q,p.base[i*3],p.base[i*3+1],p.base[i*3+2],originalMesh.buildings[p.id].height_above_visual_ground_m,ue.length-1):[0,0,0];
+   a[i*3]=p.base[i*3]+((ue[lo]??0)*(1-f)+(ue[hi]??0)*f+groundOffset[0])*amplification+collapse[0];
+   a[i*3+1]=p.base[i*3+1]+collapse[1];
+   a[i*3+2]=p.base[i*3+2]-((un[lo]??0)*(1-f)+(un[hi]??0)*f+groundOffset[1])*amplification+collapse[2];
   }
   p.mesh.geometry.attributes.position.needsUpdate=true;
  }
 }
 function photoChecks(){return photoParts.filter(p=>p.id===selectedId).map(p=>{let i=0;for(let j=1;j<p.q.length;j++)if(p.q[j]>p.q[i])i=j;const a=p.mesh.geometry.attributes.position.array,q=p.q[i],lo=Math.floor(q),hi=Math.min(currentResponses[p.id].ue.length-1,lo+1),f=q-lo,r=currentResponses[p.id],expected=[((r.ue[lo]??0)*(1-f)+(r.ue[hi]??0)*f)*amplification,0,-((r.un[lo]??0)*(1-f)+(r.un[hi]??0)*f)*amplification];return {file:p.file,vertex:i,floor_fraction:q,rest:Array.from(p.base.slice(i*3,i*3+3)),deformed:Array.from(a.slice(i*3,i*3+3)),expected_relative_display_m:expected};});}
 
-async function init(){try{const responses=await Promise.all([asset('manzana.json'),asset('manifest.json')]);if(responses.some(r=>!r.ok))throw Error('Faltan datos de la manzana piloto.');[block,manifest]=await Promise.all(responses.map(r=>r.json()));const structural=await fetch('datos/tipologias.json');if(!structural.ok)throw Error('Falta la definición de tipologías');types=await structural.json();initScene();await loadOriginalMesh();for(const c of manifest.cases){const b=document.createElement('button');b.dataset.id=c.id;b.textContent=c.label;const span=document.createElement('span');span.textContent='Mw '+c.magnitude_mw.toFixed(1);b.append(span);b.onclick=()=>loadCase(c.id).catch(showError);$('scenarios').append(b);}for(const b of block.buildings){const option=document.createElement('option');option.value=b.id;option.textContent=b.id+' · '+b.floors+' pisos · '+b.prototype_family;$('building-select').append(option);}selectedId=block.buildings.find(b=>b.floors===2&&buildings.get(b.id).photoRoofY>3)?.id??block.buildings[0].id;$('building-select').onchange=e=>selectBuilding(e.target.value);$('typology').onchange=compare;$('amplification').onchange=e=>{amplification=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amplification;applyTime();};$('play').onclick=()=>playing?(stop(),$('status').textContent='Pausado en el instante seleccionado'):play();$('reset').onclick=reset;$('time').oninput=e=>{stop();time=Number(e.target.value);applyTime();$('status').textContent='Instante seleccionado · valores sin amplificar';};$('speed').onchange=e=>speed=Number(e.target.value);$('ghost').onchange=()=>applyTime();$('geometry-mode').onchange=e=>{textureMode=e.target.value==='original';setGeometryMode();selectBuilding(selectedId);};$('overview').onclick=()=>{camera.position.set(125,110,145);controls.target.set(0,5,0);controls.update();};$('top-view').onclick=()=>{camera.position.set(0,170,.01);controls.target.set(0,0,0);controls.update();};$('detail-view').onclick=()=>{const b=buildings.get(selectedId);const roof=textureMode?(b.photoRoofY??b.b.height_m):b.b.height_m;camera.position.set(b.center[0]+23,Math.max(8,roof*.65+5),-b.center[1]+27);controls.target.set(b.center[0],roof*.52,-b.center[1]);controls.update();};$('strong-part').onclick=()=>{let peak=0;for(let i=1;i<data.samples;i++)if(Math.hypot(data.ground_acceleration_e_g[i],data.ground_acceleration_n_g[i])>Math.hypot(data.ground_acceleration_e_g[peak],data.ground_acceleration_n_g[peak]))peak=i;time=Math.max(0,peak*data.dt_s-1);applyTime();play();};$('export').onclick=exportState;$('block-info').textContent='Manzana 088 · '+block.parcels.length+' predios, '+block.buildings.length+' respuestas. Centro: '+block.center_wgs84[1].toFixed(5)+', '+block.center_wgs84[0].toFixed(5)+'. Fotografías restauradas y respuesta auxiliar en huellas de la malla sin perfil original.';document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});await loadCase('medio');selectBuilding(selectedId);$('detail-view').click();$('loading').hidden=true;requestAnimationFrame(frame);}catch(err){showError(err);}}
+async function init(){try{const responses=await Promise.all([asset('manzana.json'),asset('manifest.json')]);if(responses.some(r=>!r.ok))throw Error('Faltan datos de la manzana piloto.');[block,manifest]=await Promise.all(responses.map(r=>r.json()));const structural=await fetch('datos/tipologias.json');if(!structural.ok)throw Error('Falta la definición de tipologías');types=await structural.json();initScene();await loadOriginalMesh();for(const c of manifest.cases){const b=document.createElement('button');b.dataset.id=c.id;b.textContent=c.label;const span=document.createElement('span');span.textContent='Mw '+c.magnitude_mw.toFixed(1);b.append(span);b.onclick=()=>loadCase(c.id).catch(showError);$('scenarios').append(b);}for(const b of block.buildings){const option=document.createElement('option');option.value=b.id;option.textContent=b.id+' · '+b.floors+' pisos · '+b.prototype_family;$('building-select').append(option);}selectedId=block.buildings.find(b=>b.floors===2&&buildings.get(b.id).photoRoofY>3)?.id??block.buildings[0].id;$('building-select').onchange=e=>selectBuilding(e.target.value);$('typology').onchange=compare;$('amplification').onchange=e=>{amplification=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amplification;applyTime();};$('play').onclick=()=>playing?(stop(),$('status').textContent='Pausado en el instante seleccionado'):play();$('reset').onclick=()=>{demoBuilding=null;reset();};$('collapse').onchange=applyTime;$('collapse-demo').onclick=async()=>{const id=selectedId;await loadCase('fuerte');selectBuilding(id);demoBuilding=id;time=0;$('collapse').checked=true;$('detail-view').click();applyTime();play();$('status').textContent='Demostración de derrumbe completo · hipótesis visual';};$('time').oninput=e=>{stop();time=Number(e.target.value);applyTime();$('status').textContent='Instante seleccionado · valores sin amplificar';};$('speed').onchange=e=>speed=Number(e.target.value);$('ghost').onchange=()=>applyTime();$('geometry-mode').onchange=e=>{textureMode=e.target.value==='original';setGeometryMode();selectBuilding(selectedId);};$('overview').onclick=()=>{camera.position.set(125,110,145);controls.target.set(0,5,0);controls.update();};$('top-view').onclick=()=>{camera.position.set(0,170,.01);controls.target.set(0,0,0);controls.update();};$('detail-view').onclick=()=>{const b=buildings.get(selectedId);const roof=textureMode?(b.photoRoofY??b.b.height_m):b.b.height_m;camera.position.set(b.center[0]+23,Math.max(8,roof*.65+5),-b.center[1]+27);controls.target.set(b.center[0],roof*.52,-b.center[1]);controls.update();};$('strong-part').onclick=()=>{let peak=0;for(let i=1;i<data.samples;i++)if(Math.hypot(data.ground_acceleration_e_g[i],data.ground_acceleration_n_g[i])>Math.hypot(data.ground_acceleration_e_g[peak],data.ground_acceleration_n_g[peak]))peak=i;time=Math.max(0,peak*data.dt_s-1);applyTime();play();};$('export').onclick=exportState;$('block-info').textContent='Manzana 088 · '+block.parcels.length+' predios, '+block.buildings.length+' respuestas. Centro: '+block.center_wgs84[1].toFixed(5)+', '+block.center_wgs84[0].toFixed(5)+'. Fotografías restauradas y respuesta auxiliar en huellas de la malla sin perfil original.';document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});await loadCase('medio');selectBuilding(selectedId);$('detail-view').click();$('loading').hidden=true;requestAnimationFrame(frame);}catch(err){showError(err);}}
 function showError(err){console.error(err);$('loading').hidden=false;$('error').textContent='No se pudo preparar la vista: '+err.message;document.querySelector('.spinner').style.display='none';}
 
 

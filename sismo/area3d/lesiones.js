@@ -83,3 +83,44 @@ export class IllustrativeDebris{
   }
  }
 }
+
+// Deterministic dust and debris sprites accompanying the conditional visual
+// failure. They follow the animation clock and clear on return to the start.
+export class CollapseDust {
+ constructor(C,viewer){
+  this.C=C;this.viewer=viewer;
+  this.collection=viewer.scene.primitives.add(new C.BillboardCollection({scene:viewer.scene}));
+  const dust=document.createElement('canvas');dust.width=dust.height=128;
+  const ctx=dust.getContext('2d'),gradient=ctx.createRadialGradient(64,64,5,64,64,64);
+  gradient.addColorStop(0,'rgba(195,179,153,.54)');gradient.addColorStop(.48,'rgba(183,167,144,.35)');gradient.addColorStop(1,'rgba(160,145,126,0)');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+  const chip=document.createElement('canvas');chip.width=chip.height=32;
+  const c=chip.getContext('2d');c.fillStyle='#b8aa95';c.beginPath();c.moveTo(4,10);c.lineTo(18,2);c.lineTo(29,17);c.lineTo(19,29);c.lineTo(5,24);c.closePath();c.fill();c.strokeStyle='#746b5b';c.lineWidth=2;c.stroke();
+  this.dust=Array.from({length:96},()=>this.collection.add({image:dust,show:false,sizeInMeters:true,position:new C.Cartesian3(),color:C.Color.WHITE}));
+  this.chips=Array.from({length:96},()=>this.collection.add({image:chip,show:false,sizeInMeters:true,position:new C.Cartesian3(),color:C.Color.WHITE}));
+ }
+ update(events,time,matrix,enabled){
+  const C=this.C;this.collection.modelMatrix=matrix;
+  this.dust.forEach(p=>p.show=false);this.chips.forEach(p=>p.show=false);
+  if(!enabled||time<=0)return;
+  let count=0;
+  for(const event of events){
+   const age=time-event.partial;
+   if(age<0||count>=this.dust.length||(age>9&&event.complete<0))continue;
+   const point=new C.Cartesian3(event.x,event.y,event.ground);
+   const world=C.Matrix4.multiplyByPoint(matrix,point,new C.Cartesian3());
+   if(C.Cartesian3.distance(world,this.viewer.camera.positionWC)>500)continue;
+   for(let k=0;k<8&&count<this.dust.length;k++,count++){
+    const delay=k*.16,t=age-delay;
+    if(t<0)continue;
+    const angle=k*2.39996+event.id*.071,speed=.65+(k%3)*.3;
+    const d=this.dust[count],s=Math.min(17,2.2+t*1.85+event.height*.10);
+    d.show=t<8.5;d.position=new C.Cartesian3(event.x+Math.cos(angle)*t*speed,event.y+Math.sin(angle)*t*speed,event.ground+1.0+t*.45);
+    d.width=d.height=s;d.color=C.Color.fromAlpha(C.Color.WHITE,Math.max(0,Math.min(.75,t*1.3)*(1-t/8.5)));
+    const chip=this.chips[count],fall=Math.max(0,event.height*(.35+.07*k)-4.905*t*t),travel=Math.min(t,2.2);
+    chip.show=t<2.4||event.complete>=0&&time>=event.complete;chip.position=new C.Cartesian3(event.x+Math.cos(angle)*travel*1.5,event.y+Math.sin(angle)*travel*1.5,event.ground+fall+.15);
+    chip.width=.35+(k%3)*.13;chip.height=chip.width*.75;chip.rotation=t*2+angle;
+   }
+  }
+ }
+}

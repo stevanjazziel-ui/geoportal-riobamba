@@ -38,4 +38,12 @@ Galería Shopping se vincula a dos polígonos contiguos por ubicación y fotogra
 
 El selector de inmuebles permite acceder a cada referencia, consultar la fuente y los estados de daño de los escenarios hipotéticos. El modo de evidencia resalta en celeste las huellas metálicas vinculadas y en dorado las patrimoniales inventariadas.
 
+## Fallas y derrumbes ilustrativos en el piloto
+
+La malla fotográfica del piloto utiliza una capa auxiliar de huellas urbanas a resolución de 1 m, con sistemas de mampostería, pórticos de hormigón y acero estimados según el inventario urbano y sus fuentes. Se reutiliza el banco lineal de tres grupos de suelo y 24 perfiles. Los fragmentos elevados correspondientes a cada huella conservan las coordenadas de textura durante la animación.
+
+La deriva acumulada se compara con los umbrales de daño extenso y completo de [FEMA Hazus 4.2](https://www.fema.gov/sites/default/files/2020-10/fema_hazus_earthquake_technical_manual_4-2.pdf#page=109). Al superar esos niveles se anima pérdida de altura, inclinación permanente, apertura de grietas, desprendimientos y polvo. Las duraciones y formas de falla son parámetros de visualización, diferenciados por familia constructiva. El modelo elástico de demanda se reutiliza y la visualización de colapso es ilustrativa, sin cálculo de contacto, rotura de elementos o estabilidad poscolapso.
+
+La opción «Demostrar derrumbe completo» fuerza una animación sobre una estructura seleccionada bajo una hipótesis visual independiente del estado modal calculado. Los recuentos del inventario original conservaron cero casos de daño completo en los tres escenarios. El modo de demostración permite observar un mecanismo hipotético y debe interpretarse como tal. [FEMA Hazus, descripción de estados de daño y colapso](https://www.fema.gov/sites/default/files/documents/fema_hazus-earthquake-model-technical-manual-5-1.pdf#page=93).
+
 Se conservan las PGA y las entradas por grupo de suelo. Para cada huella se reproduce el perfil rígido, intermedio o flexible del banco lineal según la hipótesis y el número de pisos. La deriva es la máxima acumulada entre niveles. Los límites de color usan medianas orientativas de [FEMA Hazus 4.2](https://www.fema.gov/sites/default/files/2020-10/fema_hazus_earthquake_technical_manual_4-2.pdf#page=109): URML Pre-Code, C1 Low-Code y S1 Low-Code por altura. Se usan como umbrales de visualización, sin calibración local, cálculo de probabilidad, daño observado o colapso. La hipótesis de hormigón toma C1 como referencia y no simula la interacción con rellenos de bloque.
