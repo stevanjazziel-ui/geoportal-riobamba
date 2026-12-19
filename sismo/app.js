@@ -27,7 +27,7 @@ async function loadResult(data,fixedScale=null){
   try{
     const info=validateResult(data);
     // Only pass geometry and the validated measurement to the map popup.
-    const sanitized={type:'FeatureCollection',features:data.features.map((feature,i)=>({type:'Feature',geometry:feature.geometry,properties:{oid:i+1,cell_id:feature.properties.cell_id??i,value:feature.properties.value,...(fixedScale?{pga_minus_sigma:feature.properties.pga_minus_sigma,pga_plus_sigma:feature.properties.pga_plus_sigma,sa_0_3_g:feature.properties.sa_0_3_g,sa_1_0_g:feature.properties.sa_1_0_g,rjb_km:feature.properties.rjb_km}:{})}}))};
+    const sanitized={type:'FeatureCollection',features:data.features.map((feature,i)=>({type:'Feature',geometry:feature.geometry,properties:{oid:i+1,cell_id:feature.properties.cell_id??i,value:feature.properties.value,...(fixedScale?{pga_minus_sigma:feature.properties.pga_minus_sigma,pga_plus_sigma:feature.properties.pga_plus_sigma,sa_0_3_g:feature.properties.sa_0_3_g,sa_1_0_g:feature.properties.sa_1_0_g,rjb_km:feature.properties.rjb_km,vs30_modelo:feature.properties.vs30_modelo,perfil_suelo:feature.properties.perfil_suelo,base_vs30:feature.properties.base_vs30}:{})}}))};
     url=URL.createObjectURL(new Blob([JSON.stringify(sanitized)],{type:'application/geo+json'}));
     const symbol=info.family==='point'?{type:'simple-marker',size:9,color:'#53bbae',outline:{color:'#effffb',width:0.5}}:{type:'simple-fill',color:'#53bbae',outline:{color:[255,255,255,0.2],width:0.3}};
     const renderer={type:'simple',symbol};
@@ -35,6 +35,7 @@ async function loadResult(data,fixedScale=null){
     else if(info.min!==info.max)renderer.visualVariables=[{type:'color',field:'value',stops:[{value:info.min,color:'#cfede9'},{value:(info.min+info.max)/2,color:'#53bbae'},{value:info.max,color:'#874944'}]}];
     const fieldInfos=[{fieldName:'value',label:info.scenario.measure+' mediana ('+info.scenario.unit+')',format:{places:4,digitSeparator:true}}];
     if(fixedScale)for(const [fieldName,label] of [['pga_minus_sigma','PGA −1σ (g), variabilidad del modelo'],['pga_plus_sigma','PGA +1σ (g), variabilidad del modelo'],['sa_0_3_g','SA 0,3 s (g), amortiguamiento 5 %'],['sa_1_0_g','SA 1,0 s (g), amortiguamiento 5 %'],['rjb_km','Distancia Joyner-Boore (km)']])fieldInfos.push({fieldName,label,format:{places:4,digitSeparator:true}});
+    if(fixedScale)fieldInfos.push({fieldName:"vs30_modelo",label:"Vs30 de cálculo (m/s)"},{fieldName:"perfil_suelo",label:"Perfil estimado"},{fieldName:"base_vs30",label:"Base de la estimación"});
     layer=new GeoJSONLayer({url,title:fixedScale?'PGA · '+info.scenario.title:'Resultado sísmico importado',renderer,opacity:.65,elevationInfo:{mode:'on-the-ground'},popupTemplate:{title:'Resultado de sacudida · sin daños',content:[{type:'fields',fieldInfos}]}});
     await layer.load();scene.add(layer);try{await view.whenLayerView(layer);}catch(err){scene.remove(layer);throw err;}
     clearResult();resultLayer=layer;resultURL=url;resultData=data;resultInfo=info;layer=null;url=null;
@@ -47,13 +48,13 @@ async function loadResult(data,fixedScale=null){
 }
 async function loadScenarioLibrary(){
   try{
-    const response=await fetch('simulacion/manifest.json?v=suelo-espectral-entrega-v1');if(!response.ok)throw Error('Los escenarios todavía no están calculados.');
+    const response=await fetch('simulacion/urbano/manifest.json?v=pugs1');if(!response.ok)throw Error('Los escenarios todavía no están calculados.');
     scenarioManifest=await response.json();if(scenarioManifest.state!=='complete_exploratory')throw Error('Los escenarios no están completos.');
     $('presets').replaceChildren();$('map-presets').replaceChildren();
     for(const s of scenarioManifest.scenarios){
       const button=document.createElement('button');button.className='scenario-button';button.dataset.scenario=s.id;button.setAttribute('aria-pressed','false');
       const label=document.createElement('strong');label.textContent=s.label;const mag=document.createElement('span');mag.textContent='Mw '+s.magnitude_mw.toLocaleString('es-EC',{minimumFractionDigits:1});button.append(label,mag);
-      button.onclick=async()=>{if(loadingResult)return;document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=true);try{const r=await fetch(s.file+'?v=suelo-espectral-entrega-v1');if(!r.ok)throw Error('No se encontró el resultado.');const data=await r.json();await loadResult(data,scenarioManifest.legend);selectedPreset=s.id;window.temporalPlayback.setScenario(data);document.querySelectorAll('.scenario-button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===s.id)));$('map-model-info').textContent=s.label+' · PGA '+s.pga_min_g.toFixed(3)+'–'+s.pga_max_g.toFixed(3)+' g · suelo espacial estimado';}catch(err){$('import-status').textContent=err.message;}finally{document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=false);}};
+      button.onclick=async()=>{if(loadingResult)return;document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=true);try{const r=await fetch(s.file+'?v=pugs1');if(!r.ok)throw Error('No se encontró el resultado.');const data=await r.json();await loadResult(data,scenarioManifest.legend);selectedPreset=s.id;window.temporalPlayback.setScenario(data);document.querySelectorAll('.scenario-button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===s.id)));$('map-model-info').textContent=s.label+' · PGA '+s.pga_min_g.toFixed(3)+'–'+s.pga_max_g.toFixed(3)+' g · suelo espacial estimado';}catch(err){$('import-status').textContent=err.message;}finally{document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=false);}};
       $('presets').append(button);
       const mapButton=button.cloneNode(true);mapButton.onclick=button.onclick;$('map-presets').append(mapButton);
     }
@@ -61,8 +62,9 @@ async function loadScenarioLibrary(){
     const caption=document.createElement('p');caption.className='small';caption.textContent='PGA mínima–máxima por escenario (g):';$('scenario-comparison').append(caption);
     for(const s of scenarioManifest.scenarios){const line=document.createElement('p');line.className='scenario-range';line.textContent=s.label+': '+s.pga_min_g.toFixed(3)+' – '+s.pga_max_g.toFixed(3);$('scenario-comparison').append(line);}
     $('scenario-download').onclick=()=>{if(resultData)download('riobamba-'+resultData.scenario.id+'.geojson',resultData);};
-    document.querySelector('.notice p').textContent='Escenarios hipotéticos con suelo estimado · Este mapa muestra la sacudida máxima. La reproducción ilustra el movimiento de cámara. Sin validación de seguridad.';
+    document.querySelector('.notice p').textContent='Área urbana PUGS · Los colores muestran la aceleración máxima estimada del suelo. Haz clic en una celda para consultar su PGA y el suelo usado.';
     await $('presets').querySelector('[data-scenario="medio"]').onclick();
+    if(resultLayer?.fullExtent) await view.goTo(resultLayer.fullExtent.expand(1.16),{animate:false}).catch(()=>{});
   }catch(err){$('presets').textContent=err.message;}
 }
 const sdk=document.createElement('script');sdk.src='https://js.arcgis.com/4.34/';sdk.onerror=()=>loadError('No se pudo descargar ArcGIS. Comprueba tu conexión y recarga la página.');document.head.append(sdk);
