@@ -1,6 +1,7 @@
 import {dataUrl,dataResponse} from '../datos-web.js';
 import * as THREE from 'three';
 import {OrbitControls} from '../piloto3d/vendor/OrbitControls.js';
+import {initializeRectification,rectifyMesh} from '../area3d/rectificar.js?v=1';
 
 const $=id=>document.getElementById(id);
 let block,manifest,data,selectedId,playing=false,time=0,last=performance.now(),lastPaint=0,amplification=10,speed=1;
@@ -253,7 +254,7 @@ async function loadOriginalMesh(){
  const r=await fetch('datos/malla.json?v=foto7');if(!r.ok)throw Error('Falta la malla original preparada');originalMesh=await r.json();
  const [auxiliaryMeta,auxiliaryGrid,urbanTypes,edge,planes,fringe]=await Promise.all([
   fetch('../area3d/datos/huellas-piloto-v3.json?v=2'),fetch('../area3d/datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3'),
-  fetch('../area3d/datos/fachadas-planos.grid.gz?v=1'),fetch('../area3d/datos/fachadas-planos.json?v=1'),fetch('../area3d/datos/huellas-borde.grid.gz?v=1')
+  fetch('../area3d/datos/fachadas-rectificadas.grid.gz?v=1'),fetch('../area3d/datos/fachadas-rectificadas.json?v=1'),fetch('../area3d/datos/huellas-borde.grid.gz?v=1')
  ]);
  structuralLimits=(await urbanTypes.json()).limits;
  if(auxiliaryMeta.ok&&auxiliaryGrid.ok){
@@ -266,26 +267,15 @@ async function loadOriginalMesh(){
   [auxiliary.grid,auxiliary.edgeGrid,auxiliary.fringe,auxiliary.planes]=await Promise.all([
    decode(auxiliaryGrid,Uint16Array),decode(edge,Uint32Array),decode(fringe,Uint16Array),planes.json()
   ]);
+  initializeRectification(auxiliary,auxiliary.edgeGrid,auxiliary.planes);
  }
  const loader=new THREE.TextureLoader(),textures=new Map();
  await Promise.all(originalMesh.textures.map(async t=>{if(textures.has(t.file))return;const image=await loader.loadAsync('datos/'+t.file.replace('fotos/','fotos-restauradas/')+'?v=foto8');image.flipY=false;image.colorSpace=THREE.SRGBColorSpace;image.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());textures.set(t.file,image);}));
- await Promise.all(originalMesh.geometries.map(async g=>{
-  const r=await fetch('datos/'+g.file+'?v=foto7');if(!r.ok)throw Error('No se pudo cargar '+g.file);const raw=new Float32Array(await r.arrayBuffer()),base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
+ async function loadGeometry(g){
+  const r=await fetch('datos/'+g.file+'?v=foto7');if(!r.ok)throw Error('No se pudo cargar '+g.file);
+  const offset=auxiliary?[originalMesh.origin_utm_m[0]-auxiliary.origin_utm_m[0],originalMesh.origin_utm_m[1]-auxiliary.origin_utm_m[1],originalMesh.vertical_origin_source_m-auxiliary.vertical_origin_source_m]:[0,0,0];
+  const raw=new Float32Array(await rectifyMesh(g.file,await r.arrayBuffer(),{stride:5,three:true,offset})),base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
   for(let i=0;i<g.vertices;i++){base.set(raw.subarray(i*5,i*5+3),i*3);uv.set(raw.subarray(i*5+3,i*5+5),i*2);}
-  if(auxiliary){
-   const shiftE=originalMesh.origin_utm_m[0]-auxiliary.origin_utm_m[0],shiftN=originalMesh.origin_utm_m[1]-auxiliary.origin_utm_m[1],shiftZ=originalMesh.vertical_origin_source_m-auxiliary.vertical_origin_source_m;
-   for(let i=0;i<base.length;i+=3){
-    const x=base[i]+shiftE,n=-base[i+2]+shiftN,col=Math.floor(x-auxiliary.west),row=Math.floor(auxiliary.north-n);
-    if(col<0||row<0||col>=auxiliary.width||row>=auxiliary.height)continue;
-    const edge=auxiliary.edgeGrid[row*auxiliary.width+col];if(!edge)continue;
-    const [building,nx,ny,d,offset]=auxiliary.planes[edge-1],ref=auxiliary.rows[building-1];
-    const above=base[i+1]+shiftZ-ref[1],distance=nx*x+ny*n-d-offset;
-    if(above<1.1||above>ref[2]+2.5||Math.abs(distance)>.95)continue;
-    const weight=Math.min(1,(above-1.1)/1.2)*Math.min(1,(.95-Math.abs(distance))/.35);
-    const correction=Math.max(-.65,Math.min(.65,distance*.86*weight));
-    base[i]-=nx*correction;base[i+2]+=ny*correction;
-   }
-  }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(base.slice(),3).setUsage(THREE.DynamicDrawUsage));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
   const mesh=new THREE.Mesh(geo,photographicMaterial(textures.get(g.texture)));mesh.frustumCulled=false;mesh.userData.id=g.building;groundGroup.add(mesh);
   const part={mesh,base,file:g.file,id:g.building};
@@ -312,7 +302,9 @@ async function loadOriginalMesh(){
     for(let k=n;k<n+3;k++){const above=base[k*3+1]+shiftZ-ground;part.q[k]=above<=1?0:Math.min(floors,(above-1)/Math.max(1,roof-1)*floors);}
    }
   }photoParts.push(part);
- }));setGeometryMode();
+ }
+ for(let i=0;i<originalMesh.geometries.length;i+=6)await Promise.all(originalMesh.geometries.slice(i,i+6).map(loadGeometry));
+ setGeometryMode();
 }
 async function loadAuxiliaryCase(id){
  if(!auxiliary)return;
