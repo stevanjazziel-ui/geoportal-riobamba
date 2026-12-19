@@ -3,8 +3,8 @@ export function dataUrl(path) {
  const parts = path.split('/');
  return root + parts.map(encodeURIComponent).join('/');
 }
-export async function dataResponse(path) {
- const response = await fetch(dataUrl(path));
+export async function dataResponse(path, options) {
+ const response = await fetch(dataUrl(path),options);
  if (!response.ok) throw Error('No se pudo cargar ' + path + ' (' + response.status + ').');
  return response;
 }
