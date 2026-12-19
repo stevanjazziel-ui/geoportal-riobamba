@@ -1,3 +1,4 @@
+import {dataUrl,dataResponse} from '../datos-web.js';
 import * as THREE from 'three';
 import {OrbitControls} from '../piloto3d/vendor/OrbitControls.js';
 
@@ -84,7 +85,7 @@ function exportState(){if(!data)return;const item=buildings.get(selectedId),r=cu
 async function loadOriginalMesh(){
  const r=await asset('malla-original.json');if(!r.ok)throw Error('Falta la malla original preparada');originalMesh=await r.json();
  const loader=new THREE.TextureLoader(),textures=new Map();
- await Promise.all(originalMesh.textures.map(async t=>{if(textures.has(t.file))return;const uri=URL.createObjectURL(part('piloto3d/'+t.file,'image/jpeg'));const image=await loader.loadAsync(uri);URL.revokeObjectURL(uri);image.flipY=false;image.colorSpace=THREE.SRGBColorSpace;image.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());textures.set(t.file,image);}));
+ await Promise.all(originalMesh.textures.map(async t=>{if(textures.has(t.file))return;const image=await loader.loadAsync(dataUrl('piloto3d/'+t.file));image.flipY=false;image.colorSpace=THREE.SRGBColorSpace;image.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());textures.set(t.file,image);}));
  await Promise.all(originalMesh.geometries.map(async g=>{
   const r=await asset(g.file);if(!r.ok)throw Error('No se pudo cargar '+g.file);const raw=new Float32Array(await r.arrayBuffer()),base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
   for(let i=0;i<g.vertices;i++){base.set(raw.subarray(i*5,i*5+3),i*3);uv.set(raw.subarray(i*5+3,i*5+5),i*2);}
@@ -103,7 +104,6 @@ function photoChecks(){return photoParts.filter(p=>p.id===selectedId).map(p=>{le
 async function init(){try{const responses=await Promise.all([asset('manzana.json'),asset('manifest.json')]);if(responses.some(r=>!r.ok))throw Error('Faltan datos de la manzana piloto.');[block,manifest]=await Promise.all(responses.map(r=>r.json()));initScene();await loadOriginalMesh();for(const c of manifest.cases){const b=document.createElement('button');b.dataset.id=c.id;b.textContent=c.label;const span=document.createElement('span');span.textContent='Mw '+c.magnitude_mw.toFixed(1);b.append(span);b.onclick=()=>loadCase(c.id).catch(showError);$('scenarios').append(b);}for(const b of block.buildings){const option=document.createElement('option');option.value=b.id;option.textContent=b.id+' · '+b.floors+' pisos · '+b.prototype_family;$('building-select').append(option);}selectedId=block.buildings.find(b=>b.floors>=4)?.id??block.buildings[0].id;$('building-select').onchange=e=>selectBuilding(e.target.value);$('amplification').onchange=e=>{amplification=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amplification;applyTime();};$('play').onclick=()=>playing?(stop(),$('status').textContent='Pausado en el instante seleccionado'):play();$('reset').onclick=reset;$('time').oninput=e=>{stop();time=Number(e.target.value);applyTime();$('status').textContent='Instante seleccionado · valores sin amplificar';};$('speed').onchange=e=>speed=Number(e.target.value);$('ghost').onchange=()=>applyTime();$('geometry-mode').onchange=e=>{textureMode=e.target.value==='original';setGeometryMode();selectBuilding(selectedId);};$('overview').onclick=()=>{camera.position.set(125,110,145);controls.target.set(0,5,0);controls.update();};$('top-view').onclick=()=>{camera.position.set(0,170,.01);controls.target.set(0,0,0);controls.update();};$('detail-view').onclick=()=>{const b=buildings.get(selectedId);camera.position.set(b.center[0]+38,b.b.height_m+28,-b.center[1]+42);controls.target.set(b.center[0],b.b.height_m*.55,-b.center[1]);controls.update();};$('strong-part').onclick=()=>{let peak=0;for(let i=1;i<data.samples;i++)if(Math.hypot(data.ground_acceleration_e_g[i],data.ground_acceleration_n_g[i])>Math.hypot(data.ground_acceleration_e_g[peak],data.ground_acceleration_n_g[peak]))peak=i;time=Math.max(0,peak*data.dt_s-1);applyTime();play();};$('export').onclick=exportState;$('block-info').textContent='Manzana 088 · '+block.parcels.length+' predios, '+block.buildings.length+' respuestas. Centro: '+block.center_wgs84[1].toFixed(5)+', '+block.center_wgs84[0].toFixed(5)+'. Malla y texturas originales en coordenadas locales EPSG:32717.';document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});await loadCase('medio');selectBuilding(selectedId);$('loading').hidden=true;requestAnimationFrame(frame);}catch(err){showError(err);}}
 function showError(err){console.error(err);$('loading').hidden=false;$('error').textContent='No se pudo preparar la vista: '+err.message;document.querySelector('.spinner').style.display='none';}
 
-import {conectar} from '../archivo.js';
-let part;
-async function asset(path){return new Response(part('piloto3d/'+path.split('?')[0]));}
-conectar(async read=>{part=read;part('piloto3d/manzana.json');await init();});
+
+async function asset(path){return dataResponse('piloto3d/'+path.split('?')[0]);}
+init();
