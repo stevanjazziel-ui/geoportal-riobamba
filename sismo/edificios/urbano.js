@@ -5,36 +5,39 @@ import {imageryUniforms,photoShader,terrainHeight,createTerrain,loadImagery} fro
 const el = id => document.getElementById(id);
 const status = el('status');
 const controlsEnabled = ready => ['play','reset','time'].forEach(id => el(id).disabled = !ready);
-const frameData = new Float32Array(9*24*4);
-const floorFrame = new THREE.DataTexture(frameData,9,24,THREE.RGBAFormat,THREE.FloatType);
+const frameData = new Float32Array(9*72*4);
+const floorFrame = new THREE.DataTexture(frameData,9,72,THREE.RGBAFormat,THREE.FloatType);
 floorFrame.needsUpdate=true;
 const shader = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
     ...imageryUniforms,
     ground: {value: Array.from({length:3},()=>new THREE.Vector2())},
-    floorFrame:{value:floorFrame}, limits:{value:Array.from({length:8},()=>new THREE.Vector4())},
-    scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}
+    floorFrame:{value:floorFrame}, limits:{value:Array.from({length:24},()=>new THREE.Vector4())},
+    scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}, display: {value: 0}
   },
   vertexShader: `
     attribute vec4 profile;
     attribute vec4 face;
+    attribute vec2 typology;
     uniform vec2 ground[3];
     uniform sampler2D floorFrame;
     uniform float amp;
     uniform int scenario;
     varying vec4 vFace;
     varying vec2 vPattern;
+    varying vec2 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
     void main(){
       int group=int(profile.x+.5);
       float pga=scenario==0?profile.y:scenario==1?profile.z:profile.w;
-      float row=float(group*8)+face.w-.5;
-      vec4 response=texture2D(floorFrame,vec2((uv.y/3.0+.5)/9.0,row/24.0));
+      float row=float(group*24)+(face.w-1.0)*3.0+typology.x+.5;
+      vec4 response=texture2D(floorFrame,vec2((uv.y/3.0+.5)/9.0,row/72.0));
       vec2 relative=response.xy;
       vec3 moved=position+vec3((ground[group].x+relative.x)*pga*amp,0.0,-(ground[group].y+relative.y)*pga*amp);
       vFace=face;
+      vTypology=typology;
       vPattern=uv;
       vDrift=response.a*pga;
       vWorld=position.xz;
@@ -43,9 +46,11 @@ const shader = new THREE.ShaderMaterial({
   fragmentShader: `
     ${photoShader}
     uniform bool showDamage;
-    uniform vec4 limits[8];
+    uniform vec4 limits[24];
+    uniform int display;
     varying vec4 vFace;
     varying vec2 vPattern;
+    varying vec2 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
     float hash(vec2 p){return fract(sin(dot(p,vec2(117.13,327.74)))*4537.57);}
@@ -56,7 +61,7 @@ const shader = new THREE.ShaderMaterial({
       float seed=vFace.z;
       vec3 base;
       if(vFace.y>.5){
-        vec2 bay=vec2(vPattern.x/2.4,vPattern.y/3.0);
+        vec2 bay=vec2(vPattern.x/(vTypology.x>1.5?2.7:2.4),vPattern.y/3.0);
         vec2 uv=fract(bay);
         vec2 aa=min(vec2(.18),max(vec2(.003),fwidth(bay)));
         vec3 plaster=mix(vec3(.76,.72,.63),vec3(.90,.84,.72),fract(seed*6.81));
@@ -64,7 +69,8 @@ const shader = new THREE.ShaderMaterial({
         float row=floor(vPattern.y*8.0);
         float mortar=max(1.0-smoothstep(.02,.10,fract(vPattern.y*8.0)),1.0-smoothstep(.02,.06,fract(vPattern.x*4.3+mod(row,2.0)*.5)));
         float fine=1.0-smoothstep(.015,.06,fwidth(vPattern.y));
-        base=seed>.76?mix(brick,vec3(.71,.66,.57),mortar*.38*fine):plaster;
+        base=seed>.76||vTypology.x<.5?mix(brick,vec3(.71,.66,.57),mortar*.38*fine):plaster;
+        if(vTypology.x>1.5)base=mix(base,vec3(.50,.57,.61),.66);
         float grain=(hash(floor(vWorld*21.0)+floor(vPattern.y*19.0))-.5)*.10*fine;
         base+=grain;
         float recess=band(uv.x,.22,.78,aa.x)*band(uv.y,.32,.80,aa.y);
@@ -89,8 +95,14 @@ const shader = new THREE.ShaderMaterial({
         base=mix(base,photo.rgb,photo.a*.78);
       }
       base*=vFace.x;
-      vec4 thresholds=limits[int(vFace.w+.5)-1];
-      if(showDamage && vDrift>=thresholds.x){
+      if(display==1){
+        vec3 family=vTypology.x<.5?vec3(.71,.43,.30):vTypology.x<1.5?vec3(.60,.70,.74):vec3(.29,.65,.86);
+        base=mix(base,family*vFace.x,.79);
+      } else if(display==2){
+        base=vTypology.y>.5?mix(base,vec3(.98,.77,.32),.76):mix(base,vec3(.46,.50,.52),.74);
+      }
+      vec4 thresholds=limits[(int(vFace.w+.5)-1)*3+int(vTypology.x+.5)];
+      if(display==0 && showDamage && vDrift>=thresholds.x){
         vec3 state=vec3(.87,.71,.24);
         if(vDrift>=thresholds.y) state=vec3(.90,.45,.18);
         if(vDrift>=thresholds.z) state=vec3(.73,.24,.18);
@@ -123,16 +135,17 @@ function addBuildings(scene, buildings,terrain){
     bins.get(key).push(building);
   }
   for(const batch of bins.values()){
-    const positions=[], profiles=[], faces=[], uv=[], indices=[];
-    function vertex(point,height,input,lighting,wall,shade,floors,base,u=0){
+    const positions=[], profiles=[], faces=[], typologies=[], uv=[], indices=[];
+    function vertex(point,height,input,lighting,wall,shade,floors,base,kind,u=0){
       const elevation=height===0?terrainHeight(terrain,point.x,-point.y)-.25:base;
       positions.push(point.x,height+elevation,-point.y);
       profiles.push(...input);
       faces.push(lighting,wall,shade,floors);
+      typologies.push(...kind);
       uv.push(u,height);
     }
-    for(const [shell, holes, group, low, mid, high, floors] of batch){
-      const input=[group,low,mid,high];
+    for(const [shell, holes, group, low, mid, high, floors,,family,heritage] of batch){
+      const input=[group,low,mid,high],kind=[family,heritage];
       const outline=pairs(shell), openings=holes.map(pairs), all=[...outline,...openings.flat()];
       const shade=((Math.sin(outline[0].x*.81+outline[0].y*.57)*1031)%1+1)%1;
       const cx=outline.reduce((sum,p)=>sum+p.x,0)/outline.length;
@@ -140,15 +153,15 @@ function addBuildings(scene, buildings,terrain){
       const base=terrainHeight(terrain,cx,cz);
       const start=positions.length/3;
       const triangles=THREE.ShapeUtils.triangulateShape(outline,openings);
-      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base);
+      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base,kind);
       for(const [a,b,c] of triangles)indices.push(start+a,start+b,start+c);
       for(const ring of [outline,...openings]){
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length], length=a.distanceTo(b), start=positions.length/3;
           const light=.66+.23*Math.abs((a.y-b.y)/Math.max(length,.01));
           for(let f=0;f<=floors;f++){
-            vertex(a,f*3,input,light,1,shade,floors,base);
-            vertex(b,f*3,input,light,1,shade,floors,base,length);
+            vertex(a,f*3,input,light,1,shade,floors,base,kind);
+            vertex(b,f*3,input,light,1,shade,floors,base,kind,length);
             if(f){
               const at=start+f*2;
               indices.push(at-2,at-1,at+1,at-2,at+1,at);
@@ -161,6 +174,7 @@ function addBuildings(scene, buildings,terrain){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geo.setAttribute('profile',new THREE.Float32BufferAttribute(profiles,4));
     geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,4));
+    geo.setAttribute('typology',new THREE.Float32BufferAttribute(typologies,2));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setIndex(indices);
     geo.computeBoundingSphere();geo.boundingSphere.radius+=25;
@@ -196,14 +210,14 @@ function addRoads(scene, roads,terrain){
 }
 
 async function loadCase(id){
-  const [record, response]=await Promise.all([asset(id),fetch('datos/'+id+'-pisos.bin?v=2')]);
+  const [record, response]=await Promise.all([asset(id),fetch('datos/'+id+'-tipos.bin?v=1')]);
   if(!response.ok)throw Error('Faltan las respuestas por pisos del escenario '+id);
   return {...record, bank:new Float32Array(await response.arrayBuffer())};
 }
 
 async function main(){
-  const [data, source, firstCase, context, terrain]=await Promise.all([asset('huellas-alturas'),asset('alturas'),loadCase('medio'),asset('contexto'),asset('relieve')]);
-  shader.uniforms.limits.value=source.medians.map(row=>new THREE.Vector4(...row));
+  const [data, source, firstCase, context, terrain, types]=await Promise.all([asset('huellas-tipologias'),asset('alturas'),loadCase('medio'),asset('contexto'),asset('relieve'),asset('tipologias')]);
+  shader.uniforms.limits.value=types.limits.map(row=>new THREE.Vector4(...row));
   const number=new Intl.NumberFormat('es-EC');
   el('basis').textContent=number.format(source.floor_basis[0])+' huellas vinculadas a pisos del catastro · '+number.format(source.floor_basis[1]+source.floor_basis[2])+' con pisos modelados · '+source.floors.filter(n=>n>0).length+' categorías de altura.';
   const view=el('view'), renderer=new THREE.WebGLRenderer({antialias:true});
@@ -242,6 +256,26 @@ async function main(){
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
   addBuildings(scene,data.buildings,terrain);
+  const [steelEast,steelNorth]=types.references[0].xy;
+  const steelY=terrainHeight(terrain,steelEast,-steelNorth);
+  const steelMarker=new THREE.Mesh(new THREE.OctahedronGeometry(5),
+    new THREE.MeshBasicMaterial({color:'#54cff3',depthTest:false}));
+  steelMarker.position.set(steelEast,steelY+34,-steelNorth);
+  steelMarker.renderOrder=10;
+  scene.add(steelMarker);
+  steelMarker.visible=false;
+  el('display').onchange=()=>{
+    const mode=Number(el('display').value);
+    shader.uniforms.display.value=mode;
+    steelMarker.visible=mode===2;
+    el('type-legend').textContent=mode===1?'Hormigón gris claro · acero azul · mampostería terracota. Todas son hipótesis del modelo.':mode===2?'Dorado: huella vinculada a un bien declarado. Marcador azul: referencia metálica en el cruce, sin huella confirmada.':'Los colores de daño indican umbrales de deriva por prototipo.';
+  };
+  el('steel-location').onclick=()=>{
+    el('display').value='2';el('display').onchange();
+    camera.position.set(steelEast+110,steelY+100,-steelNorth+150);
+    orbit.target.set(steelEast,steelY+12,-steelNorth);orbit.update();
+  };
+  el('evidence').textContent=types.linked_footprints.toLocaleString('es-EC')+' huellas vinculadas a '+types.linked_records+' de '+types.declared_records+' registros municipales. Acero: un cruce documentado, sin límite predial identificado.';
   detail();
   new ResizeObserver(()=>{
     const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);
@@ -257,11 +291,11 @@ async function main(){
     for(const [g,series] of active.histories.entries()){
       const values=series[i].map((v,k)=>v+(series[i+1][k]-v)*f);
       shader.uniforms.ground.value[g].set(values[0],values[1]);
-      for(let floors=0;floors<8;floors++){
-        const row=g*8+floors;
+      for(let profile=0;profile<24;profile++){
+        const row=g*24+profile;
         const a=(row*source.samples+i)*19,b=a+19;
         const blend=k=>active.bank[a+k]+(active.bank[b+k]-active.bank[a+k])*f;
-        for(let level=0;level<=floors+1;level++){
+        for(let level=0;level<=Math.floor(profile/3)+1;level++){
           const offset=(row*9+level)*4;
           frameData[offset]=blend(level*2);
           frameData[offset+1]=blend(level*2+1);
@@ -280,6 +314,9 @@ async function main(){
     el('time').max=duration;
     document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===id)));
     status.textContent=count+' huellas en el área urbana · Mw '+record.mw.toFixed(1)+' hipotético.';
+    const totals=types.final_counts_by_family[id];
+    const names=['Mampostería','Hormigón','Acero'];
+    el('damage-totals').textContent='Huellas sobre el primer umbral al finalizar · '+totals.map((values,i)=>names[i]+' '+number.format(values.slice(1).reduce((a,b)=>a+b,0))).join(' · ')+'.';
     controlsEnabled(true);show();
   }
   setCase('medio',firstCase);
