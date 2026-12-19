@@ -33,11 +33,11 @@ input[type=range]{width:100%}#labels{position:absolute;left:12px;right:12px;bott
  <div class="row"><button id="detail">Acercar al centro</button><button id="overview">Ver toda la ciudad</button></div>
  <p><label><input id="damage" type="checkbox" checked> Mostrar daño por deriva</label></p>
  <p><span class="key"><i style="background:#c4bfb0"></i>Bajo el primer umbral</span><span class="key"><i style="background:#dfb54f"></i>Leve</span><span class="key"><i style="background:#e48143"></i>Moderado</span><span class="key"><i style="background:#bd5340"></i>Extenso</span><span class="key"><i style="background:#823454"></i>Completo</span></p>
- <p id="basis"></p><p id="status" role="status">Cargando huellas urbanas…</p>
- <small>Fachadas y cubiertas ilustrativas. Altura de referencia de 3 m por piso. El movimiento y el daño se calculan con prototipos por número de pisos y suelo estimado. Base plana. Huellas inferidas de <a href="https://sites.research.google/open-buildings/">Google Open Buildings v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Vías: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL.</small>
+ <p><label for="background">Fondo</label> <select id="background"><option value="satellite">Imagen satelital</option><option value="shade">Relieve sombreado</option></select></p><p id="basis"></p><p id="status" role="status">Cargando huellas urbanas…</p>
+ <small>Imagen satelital sobre terreno y cubiertas. Fachadas ilustrativas fuera del piloto. Altura de referencia de 3 m por piso. El movimiento y el daño se calculan con prototipos por número de pisos y suelo estimado. Relieve regional con muestreo de 40 m. Huellas inferidas de <a href="https://sites.research.google/open-buildings/">Google Open Buildings v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Vías: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL. <a href="https://registry.opendata.aws/terrain-tiles/">Elevación Mapzen / AWS</a>.</small>
 </aside>
-<div id="view" aria-label="Vista tridimensional del área urbana"><div id="labels">Arrastra para girar · rueda para acercar</div></div>
+<div id="view" aria-label="Vista tridimensional del área urbana"><div id="labels">Arrastra para girar · rueda para acercar<br><small id="imagery-info"></small></div></div>
 </main>
-<script type="module" src="urbano.js?v=2"></script>
+<script type="module" src="urbano.js?v=3"></script>
 </body>
 </html>

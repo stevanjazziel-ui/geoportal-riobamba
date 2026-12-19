@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../piloto3d/vendor/OrbitControls.js';
+import {imageryUniforms,photoShader,terrainHeight,createTerrain,loadImagery} from './relieve.js?v=1';
 
 const el = id => document.getElementById(id);
 const status = el('status');
@@ -10,6 +11,7 @@ floorFrame.needsUpdate=true;
 const shader = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
+    ...imageryUniforms,
     ground: {value: Array.from({length:3},()=>new THREE.Vector2())},
     floorFrame:{value:floorFrame}, limits:{value:Array.from({length:8},()=>new THREE.Vector4())},
     scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}
@@ -29,7 +31,7 @@ const shader = new THREE.ShaderMaterial({
       int group=int(profile.x+.5);
       float pga=scenario==0?profile.y:scenario==1?profile.z:profile.w;
       float row=float(group*8)+face.w-.5;
-      vec4 response=texture2D(floorFrame,vec2((position.y/3.0+.5)/9.0,row/24.0));
+      vec4 response=texture2D(floorFrame,vec2((uv.y/3.0+.5)/9.0,row/24.0));
       vec2 relative=response.xy;
       vec3 moved=position+vec3((ground[group].x+relative.x)*pga*amp,0.0,-(ground[group].y+relative.y)*pga*amp);
       vFace=face;
@@ -39,6 +41,7 @@ const shader = new THREE.ShaderMaterial({
       gl_Position=projectionMatrix*modelViewMatrix*vec4(moved,1.0);
     }`,
   fragmentShader: `
+    ${photoShader}
     uniform bool showDamage;
     uniform vec4 limits[8];
     varying vec4 vFace;
@@ -82,6 +85,8 @@ const shader = new THREE.ShaderMaterial({
         float ridges=(.5-.5*cos(vWorld.x*19.0))*(1.0-smoothstep(.02,.12,fwidth(vWorld.x)));
         float grain=hash(floor(vWorld*7.0))-.5;
         base*=.97+grain*.13-ridges*.12;
+        vec4 photo=aerialPhoto(vWorld);
+        base=mix(base,photo.rgb,photo.a*.78);
       }
       base*=vFace.x;
       vec4 thresholds=limits[int(vFace.w+.5)-1];
@@ -109,7 +114,7 @@ function pairs(flat){
   return points;
 }
 
-function addBuildings(scene, buildings){
+function addBuildings(scene, buildings,terrain){
   const bins=new Map();
   for(const building of buildings){
     const [shell]=building;
@@ -119,8 +124,9 @@ function addBuildings(scene, buildings){
   }
   for(const batch of bins.values()){
     const positions=[], profiles=[], faces=[], uv=[], indices=[];
-    function vertex(point, height, input, lighting, wall, shade, floors, u=0){
-      positions.push(point.x,height,-point.y);
+    function vertex(point,height,input,lighting,wall,shade,floors,base,u=0){
+      const elevation=height===0?terrainHeight(terrain,point.x,-point.y)-.25:base;
+      positions.push(point.x,height+elevation,-point.y);
       profiles.push(...input);
       faces.push(lighting,wall,shade,floors);
       uv.push(u,height);
@@ -129,17 +135,20 @@ function addBuildings(scene, buildings){
       const input=[group,low,mid,high];
       const outline=pairs(shell), openings=holes.map(pairs), all=[...outline,...openings.flat()];
       const shade=((Math.sin(outline[0].x*.81+outline[0].y*.57)*1031)%1+1)%1;
+      const cx=outline.reduce((sum,p)=>sum+p.x,0)/outline.length;
+      const cz=-outline.reduce((sum,p)=>sum+p.y,0)/outline.length;
+      const base=terrainHeight(terrain,cx,cz);
       const start=positions.length/3;
       const triangles=THREE.ShapeUtils.triangulateShape(outline,openings);
-      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors);
+      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base);
       for(const [a,b,c] of triangles)indices.push(start+a,start+b,start+c);
       for(const ring of [outline,...openings]){
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length], length=a.distanceTo(b), start=positions.length/3;
           const light=.66+.23*Math.abs((a.y-b.y)/Math.max(length,.01));
           for(let f=0;f<=floors;f++){
-            vertex(a,f*3,input,light,1,shade,floors);
-            vertex(b,f*3,input,light,1,shade,floors,length);
+            vertex(a,f*3,input,light,1,shade,floors,base);
+            vertex(b,f*3,input,light,1,shade,floors,base,length);
             if(f){
               const at=start+f*2;
               indices.push(at-2,at-1,at+1,at-2,at+1,at);
@@ -165,7 +174,7 @@ async function asset(file){
   return response.json();
 }
 
-function addRoads(scene, roads){
+function addRoads(scene, roads,terrain){
   const positions=[], colors=[];
   for(const [width,path] of roads){
     for(let i=2;i<path.length;i+=2){
@@ -173,8 +182,7 @@ function addRoads(scene, roads){
       const length=Math.hypot(nx-x,nz-z);
       if(length<.05)continue;
       const dx=(nz-z)/length*width*.5,dz=(x-nx)/length*width*.5;
-      positions.push(x-dx,-.08,z-dz,x+dx,-.08,z+dz,nx+dx,-.08,nz+dz,
-                     x-dx,-.08,z-dz,nx+dx,-.08,nz+dz,nx-dx,-.08,nz-dz);
+      for(const [e,n] of [[x-dx,z-dz],[x+dx,z+dz],[nx+dx,nz+dz],[x-dx,z-dz],[nx+dx,nz+dz],[nx-dx,nz-dz]]) positions.push(e,terrainHeight(terrain,e,n)+.12,n);
       const tone=width>=9?.32:.43;
       for(let vertex=0;vertex<6;vertex++)colors.push(tone,tone+.02,tone+.035);
     }
@@ -182,7 +190,9 @@ function addRoads(scene, roads){
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  scene.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+  const roadsMesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  scene.add(roadsMesh);
+  return roadsMesh;
 }
 
 async function loadCase(id){
@@ -192,7 +202,7 @@ async function loadCase(id){
 }
 
 async function main(){
-  const [data, source, firstCase, context]=await Promise.all([asset('huellas-alturas'),asset('alturas'),loadCase('medio'),asset('contexto')]);
+  const [data, source, firstCase, context, terrain]=await Promise.all([asset('huellas-alturas'),asset('alturas'),loadCase('medio'),asset('contexto'),asset('relieve')]);
   shader.uniforms.limits.value=source.medians.map(row=>new THREE.Vector4(...row));
   const number=new Intl.NumberFormat('es-EC');
   el('basis').textContent=number.format(source.floor_basis[0])+' huellas vinculadas a pisos del catastro · '+number.format(source.floor_basis[1]+source.floor_basis[2])+' con pisos modelados · '+source.floors.filter(n=>n>0).length+' categorías de altura.';
@@ -209,19 +219,29 @@ async function main(){
   };
   const detail=()=>{
     const [east,north]=context.focus;
-    camera.position.set(east+146,105,-north+185);
-    orbit.target.set(east,4,-north);orbit.update();
+    const h=terrainHeight(terrain,east,-north);
+    camera.position.set(east+146,h+105,-north+185);
+    orbit.target.set(east,h+4,-north);orbit.update();
   };
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(26000,26000),new THREE.MeshBasicMaterial({color:'#a2aca4'}));
-  ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
+  scene.add(createTerrain(terrain));
   for(const ring of data.outline){
-    const points=pairs(ring).map(p=>new THREE.Vector3(p.x,.15,-p.y));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#333f47'})));
+    const points=pairs(ring).map(p=>new THREE.Vector3(p.x,terrainHeight(terrain,p.x,-p.y)+1,-p.y));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#e5d59a',transparent:true,opacity:.65})));
   }
-  addRoads(scene,context.roads);
+  const roads=addRoads(scene,context.roads,terrain);
+  function background(){
+    const photo=el('background').value==='satellite';
+    const loaded=imageryUniforms.photo0Ready.value||imageryUniforms.photo1Ready.value;
+    imageryUniforms.usePhoto.value=photo;
+    roads.visible=!(photo&&imageryUniforms.photo0Ready.value);
+    el('imagery-info').textContent=photo&&loaded?'Imagen satelital © Esri y proveedores · relieve Mapzen':'Relieve sombreado · Mapzen / AWS Open Data';
+  }
+  el('background').onchange=background;
+  void loadImagery(terrain,renderer.capabilities.maxTextureSize,background);
+  background();
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
-  addBuildings(scene,data.buildings);
+  addBuildings(scene,data.buildings,terrain);
   detail();
   new ResizeObserver(()=>{
     const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);
@@ -281,6 +301,7 @@ async function main(){
       t=Math.min(duration,t+Math.max(0,now-last)/1000);playing=t<duration;show();
     }
     last=now;
+    camera.position.y=Math.max(camera.position.y,terrainHeight(terrain,camera.position.x,camera.position.z)+8);
     renderer.render(scene,camera);
   });
 }
