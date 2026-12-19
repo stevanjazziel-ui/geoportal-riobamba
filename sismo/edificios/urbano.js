@@ -4,50 +4,93 @@ import {OrbitControls} from '../piloto3d/vendor/OrbitControls.js';
 const el = id => document.getElementById(id);
 const status = el('status');
 const controlsEnabled = ready => ['play','reset','time'].forEach(id => el(id).disabled = !ready);
+const frameData = new Float32Array(9*24*4);
+const floorFrame = new THREE.DataTexture(frameData,9,24,THREE.RGBAFormat,THREE.FloatType);
+floorFrame.needsUpdate=true;
 const shader = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {
     ground: {value: Array.from({length:3},()=>new THREE.Vector2())},
-    first: {value: Array.from({length:3},()=>new THREE.Vector2())},
-    roof: {value: Array.from({length:3},()=>new THREE.Vector2())},
-    drift: {value: [0,0,0]}, limits: {value: [.005,.008,.02,.05]},
+    floorFrame:{value:floorFrame}, limits:{value:Array.from({length:8},()=>new THREE.Vector4())},
     scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}
   },
   vertexShader: `
     attribute vec4 profile;
-    attribute vec3 face;
-    uniform vec2 ground[3], first[3], roof[3];
-    uniform float drift[3], amp;
+    attribute vec4 face;
+    uniform vec2 ground[3];
+    uniform sampler2D floorFrame;
+    uniform float amp;
     uniform int scenario;
-    varying vec3 vFace;
+    varying vec4 vFace;
     varying vec2 vPattern;
     varying float vDrift;
+    varying vec2 vWorld;
     void main(){
       int group=int(profile.x+.5);
       float pga=scenario==0?profile.y:scenario==1?profile.z:profile.w;
-      float floorQ=position.y/3.0;
-      vec2 relative=floorQ<1.0?first[group]*floorQ:mix(first[group],roof[group],floorQ-1.0);
+      float row=float(group*8)+face.w-.5;
+      vec4 response=texture2D(floorFrame,vec2((position.y/3.0+.5)/9.0,row/24.0));
+      vec2 relative=response.xy;
       vec3 moved=position+vec3((ground[group].x+relative.x)*pga*amp,0.0,-(ground[group].y+relative.y)*pga*amp);
       vFace=face;
       vPattern=uv;
-      vDrift=drift[group]*pga;
+      vDrift=response.a*pga;
+      vWorld=position.xz;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(moved,1.0);
     }`,
   fragmentShader: `
     uniform bool showDamage;
-    uniform float limits[4];
-    varying vec3 vFace;
+    uniform vec4 limits[8];
+    varying vec4 vFace;
     varying vec2 vPattern;
     varying float vDrift;
+    varying vec2 vWorld;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(117.13,327.74)))*4537.57);}
+    float band(float x,float start,float end,float aa){
+      return smoothstep(start-aa,start+aa,x)*(1.0-smoothstep(end-aa,end+aa,x));
+    }
     void main(){
-      vec3 base=mix(vec3(.68,.69,.62),vec3(.74,.54,.41),vFace.z);
+      float seed=vFace.z;
+      vec3 base;
+      if(vFace.y>.5){
+        vec2 bay=vec2(vPattern.x/2.4,vPattern.y/3.0);
+        vec2 uv=fract(bay);
+        vec2 aa=min(vec2(.18),max(vec2(.003),fwidth(bay)));
+        vec3 plaster=mix(vec3(.76,.72,.63),vec3(.90,.84,.72),fract(seed*6.81));
+        vec3 brick=mix(vec3(.64,.38,.26),vec3(.79,.57,.41),fract(seed*4.13));
+        float row=floor(vPattern.y*8.0);
+        float mortar=max(1.0-smoothstep(.02,.10,fract(vPattern.y*8.0)),1.0-smoothstep(.02,.06,fract(vPattern.x*4.3+mod(row,2.0)*.5)));
+        float fine=1.0-smoothstep(.015,.06,fwidth(vPattern.y));
+        base=seed>.76?mix(brick,vec3(.71,.66,.57),mortar*.38*fine):plaster;
+        float grain=(hash(floor(vWorld*21.0)+floor(vPattern.y*19.0))-.5)*.10*fine;
+        base+=grain;
+        float recess=band(uv.x,.22,.78,aa.x)*band(uv.y,.32,.80,aa.y);
+        float glass=band(uv.x,.28,.72,aa.x)*band(uv.y,.38,.74,aa.y);
+        float mullion=band(uv.x,.485,.515,aa.x);
+        vec3 reflected=mix(vec3(.16,.23,.27),vec3(.33,.48,.54),pow(uv.y,1.8));
+        reflected*=.85+.25*hash(floor(bay)+seed);
+        reflected=mix(reflected,vec3(.66,.66,.60),mullion*.60);
+        base=mix(base,vec3(.32,.34,.33),recess*.92);
+        base=mix(base,reflected,glass);
+        float sill=band(uv.y,.285,.325,aa.y)*band(uv.x,.18,.82,aa.x);
+        base=mix(base,vec3(.87,.83,.74),sill*.75);
+        base*=.89+.11*smoothstep(0.0,.7,vPattern.y);
+      }else{
+        vec3 roofA=vec3(.72,.65,.55);
+        vec3 roofB=vec3(.65,.35,.24);
+        base=seed>.48?mix(roofB,vec3(.80,.52,.38),fract(seed*6.83)):mix(roofA,vec3(.56,.62,.64),fract(seed*4.71));
+        float ridges=(.5-.5*cos(vWorld.x*19.0))*(1.0-smoothstep(.02,.12,fwidth(vWorld.x)));
+        float grain=hash(floor(vWorld*7.0))-.5;
+        base*=.97+grain*.13-ridges*.12;
+      }
       base*=vFace.x;
-      if(showDamage && vDrift>=limits[0]){
+      vec4 thresholds=limits[int(vFace.w+.5)-1];
+      if(showDamage && vDrift>=thresholds.x){
         vec3 state=vec3(.87,.71,.24);
-        if(vDrift>=limits[1]) state=vec3(.90,.45,.18);
-        if(vDrift>=limits[2]) state=vec3(.73,.24,.18);
-        if(vDrift>=limits[3]) state=vec3(.48,.15,.31);
-        base=mix(base,state,.64);
+        if(vDrift>=thresholds.y) state=vec3(.90,.45,.18);
+        if(vDrift>=thresholds.z) state=vec3(.73,.24,.18);
+        if(vDrift>=thresholds.w) state=vec3(.48,.15,.31);
+        base=mix(base,state,.38);
         if(vFace.y>.5){
           float crack=abs(fract(vPattern.x*.62-vPattern.y*.39+.09*sin(vPattern.y*8.0)+vFace.z)-.5);
           float width=.018;
@@ -76,33 +119,39 @@ function addBuildings(scene, buildings){
   }
   for(const batch of bins.values()){
     const positions=[], profiles=[], faces=[], uv=[], indices=[];
-    function vertex(point, height, input, lighting, wall, shade, u=0){
+    function vertex(point, height, input, lighting, wall, shade, floors, u=0){
       positions.push(point.x,height,-point.y);
       profiles.push(...input);
-      faces.push(lighting,wall,shade);
+      faces.push(lighting,wall,shade,floors);
       uv.push(u,height);
     }
-    for(const [shell, holes, ...input] of batch){
+    for(const [shell, holes, group, low, mid, high, floors] of batch){
+      const input=[group,low,mid,high];
       const outline=pairs(shell), openings=holes.map(pairs), all=[...outline,...openings.flat()];
       const shade=((Math.sin(outline[0].x*.81+outline[0].y*.57)*1031)%1+1)%1;
       const start=positions.length/3;
       const triangles=THREE.ShapeUtils.triangulateShape(outline,openings);
-      for(const p of all)vertex(p,6,input,1.06,0,shade);
+      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors);
       for(const [a,b,c] of triangles)indices.push(start+a,start+b,start+c);
       for(const ring of [outline,...openings]){
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length], length=a.distanceTo(b), start=positions.length/3;
           const light=.66+.23*Math.abs((a.y-b.y)/Math.max(length,.01));
-          vertex(a,0,input,light,1,shade);vertex(b,0,input,light,1,shade,length);
-          vertex(b,6,input,light,1,shade,length);vertex(a,6,input,light,1,shade);
-          indices.push(start,start+1,start+2,start,start+2,start+3);
+          for(let f=0;f<=floors;f++){
+            vertex(a,f*3,input,light,1,shade,floors);
+            vertex(b,f*3,input,light,1,shade,floors,length);
+            if(f){
+              const at=start+f*2;
+              indices.push(at-2,at-1,at+1,at-2,at+1,at);
+            }
+          }
         }
       }
     }
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geo.setAttribute('profile',new THREE.Float32BufferAttribute(profiles,4));
-    geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,3));
+    geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,4));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setIndex(indices);
     geo.computeBoundingSphere();geo.boundingSphere.radius+=25;
@@ -111,13 +160,42 @@ function addBuildings(scene, buildings){
 }
 
 async function asset(file){
-  const response=await fetch('datos/'+file+'.json?v=1');
+  const response=await fetch('datos/'+file+'.json?v=2');
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
 
+function addRoads(scene, roads){
+  const positions=[], colors=[];
+  for(const [width,path] of roads){
+    for(let i=2;i<path.length;i+=2){
+      const x=path[i-2],z=-path[i-1],nx=path[i],nz=-path[i+1];
+      const length=Math.hypot(nx-x,nz-z);
+      if(length<.05)continue;
+      const dx=(nz-z)/length*width*.5,dz=(x-nx)/length*width*.5;
+      positions.push(x-dx,-.08,z-dz,x+dx,-.08,z+dz,nx+dx,-.08,nz+dz,
+                     x-dx,-.08,z-dz,nx+dx,-.08,nz+dz,nx-dx,-.08,nz-dz);
+      const tone=width>=9?.32:.43;
+      for(let vertex=0;vertex<6;vertex++)colors.push(tone,tone+.02,tone+.035);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  scene.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+}
+
+async function loadCase(id){
+  const [record, response]=await Promise.all([asset(id),fetch('datos/'+id+'-pisos.bin?v=2')]);
+  if(!response.ok)throw Error('Faltan las respuestas por pisos del escenario '+id);
+  return {...record, bank:new Float32Array(await response.arrayBuffer())};
+}
+
 async function main(){
-  const [data, source, firstCase]=await Promise.all([asset('huellas'),asset('fuente'),asset('medio')]);
+  const [data, source, firstCase, context]=await Promise.all([asset('huellas-alturas'),asset('alturas'),loadCase('medio'),asset('contexto')]);
+  shader.uniforms.limits.value=source.medians.map(row=>new THREE.Vector4(...row));
+  const number=new Intl.NumberFormat('es-EC');
+  el('basis').textContent=number.format(source.floor_basis[0])+' huellas vinculadas a pisos del catastro · '+number.format(source.floor_basis[1]+source.floor_basis[2])+' con pisos modelados · '+source.floors.filter(n=>n>0).length+' categorías de altura.';
   const view=el('view'), renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   view.prepend(renderer.domElement);
@@ -130,7 +208,9 @@ async function main(){
     camera.position.set(2900,4600,6100);orbit.target.set(0,0,0);orbit.update();
   };
   const detail=()=>{
-    camera.position.set(180,180,320);orbit.target.set(0,2,0);orbit.update();
+    const [east,north]=context.focus;
+    camera.position.set(east+146,105,-north+185);
+    orbit.target.set(east,4,-north);orbit.update();
   };
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(26000,26000),new THREE.MeshBasicMaterial({color:'#a2aca4'}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
@@ -138,10 +218,11 @@ async function main(){
     const points=pairs(ring).map(p=>new THREE.Vector3(p.x,.15,-p.y));
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#333f47'})));
   }
+  addRoads(scene,context.roads);
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
   addBuildings(scene,data.buildings);
-  overview();
+  detail();
   new ResizeObserver(()=>{
     const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);
     renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
@@ -156,10 +237,19 @@ async function main(){
     for(const [g,series] of active.histories.entries()){
       const values=series[i].map((v,k)=>v+(series[i+1][k]-v)*f);
       shader.uniforms.ground.value[g].set(values[0],values[1]);
-      shader.uniforms.first.value[g].set(values[2],values[3]);
-      shader.uniforms.roof.value[g].set(values[4],values[5]);
-      shader.uniforms.drift.value[g]=values[6];
+      for(let floors=0;floors<8;floors++){
+        const row=g*8+floors;
+        const a=(row*source.samples+i)*19,b=a+19;
+        const blend=k=>active.bank[a+k]+(active.bank[b+k]-active.bank[a+k])*f;
+        for(let level=0;level<=floors+1;level++){
+          const offset=(row*9+level)*4;
+          frameData[offset]=blend(level*2);
+          frameData[offset+1]=blend(level*2+1);
+          frameData[offset+3]=blend(18);
+        }
+      }
     }
+    floorFrame.needsUpdate=true;
     el('clock').textContent=t.toFixed(2)+' / '+duration.toFixed(2)+' s';
     el('time').value=t;
     el('play').textContent=playing?'Ⅱ Pausar':'▶ Ver sismo';
@@ -167,7 +257,6 @@ async function main(){
   function setCase(id,record){
     active=record;t=0;playing=false;duration=(active.histories[0].length-1)*active.dt;
     shader.uniforms.scenario.value=ids.indexOf(id);
-    shader.uniforms.limits.value=record.medians;
     el('time').max=duration;
     document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===id)));
     status.textContent=count+' huellas en el área urbana · Mw '+record.mw.toFixed(1)+' hipotético.';
@@ -178,7 +267,7 @@ async function main(){
     const request=++pending,id=button.dataset.case;
     playing=false;controlsEnabled(false);status.textContent='Cargando escenario…';
     try{
-      if(!cache.has(id))cache.set(id,await asset(id));
+      if(!cache.has(id))cache.set(id,await loadCase(id));
       if(request===pending)setCase(id,cache.get(id));
     }catch(error){if(request===pending){status.textContent=error.message;controlsEnabled(true);}}
   });
