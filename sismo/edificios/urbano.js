@@ -169,7 +169,7 @@ function addBuildings(scene, buildings,terrain){
 }
 
 async function asset(file){
-  const response=await fetch('datos/'+file+'.json?v=2');
+  const response=await fetch('datos/'+file+'.json?v='+(file==='relieve'?'3':'2'));
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
