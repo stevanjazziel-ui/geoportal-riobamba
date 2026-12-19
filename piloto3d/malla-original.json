@@ -1,0 +1,838 @@
+{
+  "state": "complete",
+  "kind": "original_textured_mesh_partitioned_by_parcels",
+  "crs": "EPSG:32717",
+  "origin_utm_m": [
+    761065.6297000034,
+    9815023.2281
+  ],
+  "vertical_origin_source_m": 2752.9536445617678,
+  "visual_ground_plane": [
+    -0.015483887057558472,
+    0.010063200504840886,
+    1.596488851403592
+  ],
+  "geometries": [
+    {
+      "file": "malla/n2924-suelo.bin",
+      "texture": "texturas/n2924.jpg",
+      "building": null,
+      "vertices": 9435,
+      "node": 2924,
+      "sha256": "444bd63aa00b65d7364a2a7e15b863c7bdcf763064e3b02cb6fb71fa44f440cc"
+    },
+    {
+      "file": "malla/n2927-suelo.bin",
+      "texture": "texturas/n2927.jpg",
+      "building": null,
+      "vertices": 7092,
+      "node": 2927,
+      "sha256": "91e4c198500ba14b868298e7d89931ce61e3cd11e32fc6fc741ee68e63a238f5"
+    },
+    {
+      "file": "malla/n2927-P14.bin",
+      "texture": "texturas/n2927.jpg",
+      "building": "P14",
+      "vertices": 27,
+      "node": 2927,
+      "sha256": "be5686a6d22694a3c1ef8ba1a62378ff813ab9ae62f4f5464a4b7309afbf514b"
+    },
+    {
+      "file": "malla/n2929-suelo.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": null,
+      "vertices": 20322,
+      "node": 2929,
+      "sha256": "528f6abc31e3e60b45832cf95a23b7094375b2664cb49cc65dffc09b207518fe"
+    },
+    {
+      "file": "malla/n2929-P08.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P08",
+      "vertices": 1062,
+      "node": 2929,
+      "sha256": "97cdbe1c5d021ff0bbaeb2f26bb581df723d61b358d7ab9476396f031918bd61"
+    },
+    {
+      "file": "malla/n2929-P09.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P09",
+      "vertices": 915,
+      "node": 2929,
+      "sha256": "8695e7bee2bcd7e652ecb46238a698346191a031892568615096fb3c5b4189db"
+    },
+    {
+      "file": "malla/n2929-P10.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P10",
+      "vertices": 1107,
+      "node": 2929,
+      "sha256": "6b32401e6b171cee228aeda5ece99c515686acb62ba0ddf343834926329315dd"
+    },
+    {
+      "file": "malla/n2929-P11.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P11",
+      "vertices": 3342,
+      "node": 2929,
+      "sha256": "452841b96a548f871c33f38075830168c0de119d73009182324ce286b9bf0106"
+    },
+    {
+      "file": "malla/n2929-P12.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P12",
+      "vertices": 1617,
+      "node": 2929,
+      "sha256": "516deceba54eb335d1134d8c0622455f7b3a06a492d31f1ba02aaa1701751dcf"
+    },
+    {
+      "file": "malla/n2929-P14.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P14",
+      "vertices": 153,
+      "node": 2929,
+      "sha256": "ae461ae7c8ced42f5f3c34406e764fc37b8c37526bf543fa4639357834cbfd6d"
+    },
+    {
+      "file": "malla/n2929-P17.bin",
+      "texture": "texturas/n2929.jpg",
+      "building": "P17",
+      "vertices": 555,
+      "node": 2929,
+      "sha256": "39eee1829f322cbd7712e34eefe3b89e7a3faba5d27f0c211491ecd97a7b9f09"
+    },
+    {
+      "file": "malla/n2931-suelo.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": null,
+      "vertices": 12813,
+      "node": 2931,
+      "sha256": "23bf80e7005dd35488c7cdf0218beb906e9bb625497e8a3a3cca13e557390c0a"
+    },
+    {
+      "file": "malla/n2931-P08.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": "P08",
+      "vertices": 2961,
+      "node": 2931,
+      "sha256": "0d80125aec73a95bb2356f9e45b3d5e07d6205b611d2d862bf678289efd93483"
+    },
+    {
+      "file": "malla/n2931-P09.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": "P09",
+      "vertices": 1458,
+      "node": 2931,
+      "sha256": "1584300ec2e5defa752452f543d9e3bdfd92ee93595a7d11d9b7fa85bdfaf031"
+    },
+    {
+      "file": "malla/n2931-P10.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": "P10",
+      "vertices": 288,
+      "node": 2931,
+      "sha256": "d21cec6804c523f03c8d9ecea7b7849e3aef64df67bd50bb468dbfe9087a931a"
+    },
+    {
+      "file": "malla/n2931-P11.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": "P11",
+      "vertices": 3,
+      "node": 2931,
+      "sha256": "58b16ad534e8e35ba636a87e60a9a1495e30ca7fb53f63b43eb6084364d1661a"
+    },
+    {
+      "file": "malla/n2931-P14.bin",
+      "texture": "texturas/n2931.jpg",
+      "building": "P14",
+      "vertices": 13848,
+      "node": 2931,
+      "sha256": "1a42a644131ec1247129cb85cdeae457c793d84412f022005968d8678d0ae1c3"
+    },
+    {
+      "file": "malla/n2936-suelo.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": null,
+      "vertices": 10281,
+      "node": 2936,
+      "sha256": "688b073cfa24d65c687f0a7a2c5bc02d861f4c51624bfb9e0db47454901dd40a"
+    },
+    {
+      "file": "malla/n2936-P10.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P10",
+      "vertices": 3,
+      "node": 2936,
+      "sha256": "c208519060f25256c2dfe25c923aff87270f2e2f9627d69ea164d6e62454d026"
+    },
+    {
+      "file": "malla/n2936-P11.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P11",
+      "vertices": 1632,
+      "node": 2936,
+      "sha256": "39272fff7fcc3b84c6c19743bb850e14949db95d1314c3bc32e8f7ee4b3bd4cf"
+    },
+    {
+      "file": "malla/n2936-P12.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P12",
+      "vertices": 3285,
+      "node": 2936,
+      "sha256": "e284f99b3836c635e226b020d65f870bb1fb03b439d1de3dcfec3d195123e0f4"
+    },
+    {
+      "file": "malla/n2936-P15.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P15",
+      "vertices": 855,
+      "node": 2936,
+      "sha256": "9ef946fcda6bf06653e207fd954b073fdf3155b46bb7686cffc771f0c2b59e08"
+    },
+    {
+      "file": "malla/n2936-P16.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P16",
+      "vertices": 1632,
+      "node": 2936,
+      "sha256": "b5c56061f486bd27edb6e64ff0599c44d176cd33ecce05a6f11934ae308913ce"
+    },
+    {
+      "file": "malla/n2936-P17.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P17",
+      "vertices": 5955,
+      "node": 2936,
+      "sha256": "9a9cb9534265f5c63ee20c1db18c5602697762fba80e6a49c8d535beb3e63857"
+    },
+    {
+      "file": "malla/n2936-P18.bin",
+      "texture": "texturas/n2936.jpg",
+      "building": "P18",
+      "vertices": 1740,
+      "node": 2936,
+      "sha256": "12bd9c76eb8feee986a4f7089adf2190052f0b564128b9fe7b5f2b6688d09430"
+    },
+    {
+      "file": "malla/n2939-suelo.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": null,
+      "vertices": 13845,
+      "node": 2939,
+      "sha256": "ca101b59e3e9b2823e505136cb0e281f7a69fea4cb2eb6568a5f669babd7fe1e"
+    },
+    {
+      "file": "malla/n2939-P01.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P01",
+      "vertices": 216,
+      "node": 2939,
+      "sha256": "2d127e4fd04b80dfc7f5248fc012ec0859090506fc4bc4a8493430850e0481cb"
+    },
+    {
+      "file": "malla/n2939-P04.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P04",
+      "vertices": 1362,
+      "node": 2939,
+      "sha256": "c9d59345ca90221cce95071386e5202722911a6cf7be94732f0f7bf3f0842159"
+    },
+    {
+      "file": "malla/n2939-P05.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P05",
+      "vertices": 75,
+      "node": 2939,
+      "sha256": "c1a70aa4c0cd66138dee989f04daf5cb82f02e4211cd0527b3d83dd59619ab5f"
+    },
+    {
+      "file": "malla/n2939-P07.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P07",
+      "vertices": 2319,
+      "node": 2939,
+      "sha256": "4ba40c5627500ba718acfc3d70bf04c2053a5970de2cc315cbf031013e3ba0db"
+    },
+    {
+      "file": "malla/n2939-P09.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P09",
+      "vertices": 105,
+      "node": 2939,
+      "sha256": "95447bd25be5aa180fe379dfebddd90a213afd07b708ac5c29d3473fadd79cc2"
+    },
+    {
+      "file": "malla/n2939-P10.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P10",
+      "vertices": 669,
+      "node": 2939,
+      "sha256": "ef21b7849c76f9a124722af26d1011e7bc66f6f5ed6f9085ce5c1b9b106a4b9c"
+    },
+    {
+      "file": "malla/n2939-P11.bin",
+      "texture": "texturas/n2939.jpg",
+      "building": "P11",
+      "vertices": 507,
+      "node": 2939,
+      "sha256": "9349bd1689b8c76234eee902d13f1eb55dd26a19f735075928956b720d399cc6"
+    },
+    {
+      "file": "malla/n2945-suelo.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": null,
+      "vertices": 6552,
+      "node": 2945,
+      "sha256": "f3262b6a0560acd0e82d40a9b1f0159b542fe9ae0d20ed95b0c74ab31ddbe2cb"
+    },
+    {
+      "file": "malla/n2945-P02.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P02",
+      "vertices": 3540,
+      "node": 2945,
+      "sha256": "85eb144d60d76fa23fcb3b8c873cfbda619e1ed2a5186dcf0feac02bd4a9bc86"
+    },
+    {
+      "file": "malla/n2945-P03.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P03",
+      "vertices": 2268,
+      "node": 2945,
+      "sha256": "ffc329a5db7aab5f1dee981debe051221fd456282efeff9d4ec5125b253545f8"
+    },
+    {
+      "file": "malla/n2945-P04.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P04",
+      "vertices": 4008,
+      "node": 2945,
+      "sha256": "899d340c4820ef407acf34460f9bbb116a813136318ccf09963b974e32283273"
+    },
+    {
+      "file": "malla/n2945-P05.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P05",
+      "vertices": 3621,
+      "node": 2945,
+      "sha256": "3d09388ec8848eadbcbe3619e99aeb80e1b62db1c6f1d4a703a56b76c1a0cc52"
+    },
+    {
+      "file": "malla/n2945-P07.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P07",
+      "vertices": 1575,
+      "node": 2945,
+      "sha256": "ac28d6fa21dcd0f74b0ac9068625aaed0431c325e3f8d0dbc0a209777036e116"
+    },
+    {
+      "file": "malla/n2945-P13.bin",
+      "texture": "texturas/n2945.jpg",
+      "building": "P13",
+      "vertices": 1974,
+      "node": 2945,
+      "sha256": "9a6aee5f46980dee3aa2601926a6350e4b8e69d460ea8ec5934731f3bcf5d791"
+    },
+    {
+      "file": "malla/n2946-suelo.bin",
+      "texture": "texturas/n2946.jpg",
+      "building": null,
+      "vertices": 13299,
+      "node": 2946,
+      "sha256": "b307ed354bec08d489dca12c70f9ac77507c0eafe5e1da51ec6efec372d0dbb1"
+    },
+    {
+      "file": "malla/n2951-suelo.bin",
+      "texture": "texturas/n2951.jpg",
+      "building": null,
+      "vertices": 5163,
+      "node": 2951,
+      "sha256": "693db0f8990867de13a92ea50341081024d7716159de0cbbf5280e13dc3b9c37"
+    },
+    {
+      "file": "malla/n2954-suelo.bin",
+      "texture": "texturas/n2954.jpg",
+      "building": null,
+      "vertices": 24216,
+      "node": 2954,
+      "sha256": "fcb5a4d753e6bfefd6454269fb3e9d28b25d3ebf86b8a3f56d04f7ea4ccaab71"
+    },
+    {
+      "file": "malla/n2954-P03.bin",
+      "texture": "texturas/n2954.jpg",
+      "building": "P03",
+      "vertices": 279,
+      "node": 2954,
+      "sha256": "1db51a81fe601e0bd628b81016a2c467bf8e5ae9759c7a911fb61eda44618a73"
+    },
+    {
+      "file": "malla/n2954-P13.bin",
+      "texture": "texturas/n2954.jpg",
+      "building": "P13",
+      "vertices": 1869,
+      "node": 2954,
+      "sha256": "50357b17d11735e35ef4677fe2b4c135eade6234a7bb278a89fc849318bf4542"
+    },
+    {
+      "file": "malla/n2957-suelo.bin",
+      "texture": "texturas/n2957.jpg",
+      "building": null,
+      "vertices": 14121,
+      "node": 2957,
+      "sha256": "a870ce5e67cf1accbadd30207687ebd22f5e406613812e9c727d4622daae4b9d"
+    },
+    {
+      "file": "malla/n2957-P15.bin",
+      "texture": "texturas/n2957.jpg",
+      "building": "P15",
+      "vertices": 3459,
+      "node": 2957,
+      "sha256": "00b144003c9e34442d7542b2148c350260da70a4cdfe1e5a76034229644a2536"
+    },
+    {
+      "file": "malla/n2957-P16.bin",
+      "texture": "texturas/n2957.jpg",
+      "building": "P16",
+      "vertices": 309,
+      "node": 2957,
+      "sha256": "42831c5eacc0365bb3ea744187e5b008cb44dade46401c536ba06681a7c52104"
+    },
+    {
+      "file": "malla/n2957-P18.bin",
+      "texture": "texturas/n2957.jpg",
+      "building": "P18",
+      "vertices": 783,
+      "node": 2957,
+      "sha256": "271cad8711e12b9a4b063279211ea3419d5addfdedbb8e7a77e34a8dc94bd844"
+    },
+    {
+      "file": "malla/n2961-suelo.bin",
+      "texture": "texturas/n2961.jpg",
+      "building": null,
+      "vertices": 19518,
+      "node": 2961,
+      "sha256": "cb81c46f88789dec338628fe03e334ba18d6cd4b702327d902f7415ec6a98785"
+    },
+    {
+      "file": "malla/n2970-suelo.bin",
+      "texture": "texturas/n2970.jpg",
+      "building": null,
+      "vertices": 13716,
+      "node": 2970,
+      "sha256": "83c59de3f2f6a8192e8d95d1c13e066a4c69ccfff7ce9d25333d68cf76cc8ae9"
+    },
+    {
+      "file": "malla/n2970-P13.bin",
+      "texture": "texturas/n2970.jpg",
+      "building": "P13",
+      "vertices": 171,
+      "node": 2970,
+      "sha256": "1c33aa11eba465ea272b4d707960302c3f8ec985c4be46f651a1709f602f5823"
+    },
+    {
+      "file": "malla/n2975-suelo.bin",
+      "texture": "texturas/n2975.jpg",
+      "building": null,
+      "vertices": 14826,
+      "node": 2975,
+      "sha256": "5d9ac4ebd0c1792e1884a5a961a6d491a2708be96fb3f053c2de86ac165527e4"
+    },
+    {
+      "file": "malla/n2975-P13.bin",
+      "texture": "texturas/n2975.jpg",
+      "building": "P13",
+      "vertices": 519,
+      "node": 2975,
+      "sha256": "f6afcf8e30c693b3ee030dc48e768279f7343d00d775b223b6dfdfae49a8a0ee"
+    },
+    {
+      "file": "malla/n2980-suelo.bin",
+      "texture": "texturas/n2980.jpg",
+      "building": null,
+      "vertices": 14391,
+      "node": 2980,
+      "sha256": "361d89815fa2143d809c80097a4f464fa50efca142fa3814525f31c52141a0e9"
+    },
+    {
+      "file": "malla/n3096-suelo.bin",
+      "texture": "texturas/n3096.jpg",
+      "building": null,
+      "vertices": 9276,
+      "node": 3096,
+      "sha256": "ec6ae431183f289e56349be22423e53f59d0e1b186ef9eb48d0b4903f763a6e4"
+    },
+    {
+      "file": "malla/n3101-suelo.bin",
+      "texture": "texturas/n3101.jpg",
+      "building": null,
+      "vertices": 21006,
+      "node": 3101,
+      "sha256": "f38de0105bc85e3e94f39909a42b57ac80f06c80156718455eea98b565d2f876"
+    },
+    {
+      "file": "malla/n3102-suelo.bin",
+      "texture": "texturas/n3102.jpg",
+      "building": null,
+      "vertices": 2067,
+      "node": 3102,
+      "sha256": "45bf4561d0940deaf76f133e7d92346d41e0a5a207bbda25a25d679ee18cb8fe"
+    },
+    {
+      "file": "malla/n3110-suelo.bin",
+      "texture": "texturas/n3110.jpg",
+      "building": null,
+      "vertices": 9549,
+      "node": 3110,
+      "sha256": "667a5bac24963cc7198f43a06381b064ef6cabee5f9befa9274d11e8ff288332"
+    },
+    {
+      "file": "malla/n3127-suelo.bin",
+      "texture": "texturas/n3127.jpg",
+      "building": null,
+      "vertices": 14697,
+      "node": 3127,
+      "sha256": "406877186913283c206b9c3d88c527d02db2ce924eba5b0a4bf4be64108ab571"
+    },
+    {
+      "file": "malla/n3127-P01.bin",
+      "texture": "texturas/n3127.jpg",
+      "building": "P01",
+      "vertices": 870,
+      "node": 3127,
+      "sha256": "898d6c9ed66cf7018679e1c8929c5522b8d50cbbb0d8ce7d84a962e1dafe2c4b"
+    },
+    {
+      "file": "malla/n3127-P06.bin",
+      "texture": "texturas/n3127.jpg",
+      "building": "P06",
+      "vertices": 5838,
+      "node": 3127,
+      "sha256": "fcb7cabb1268de2e0d3f6c5aa37ab3298c266a5bad401fe9ab29108e9a8c1fef"
+    },
+    {
+      "file": "malla/n3127-P07.bin",
+      "texture": "texturas/n3127.jpg",
+      "building": "P07",
+      "vertices": 21,
+      "node": 3127,
+      "sha256": "6fe243c36537b602f2e64ee2c1df7ec78c6c4b5ee6074b7be1067d333e9b1d40"
+    },
+    {
+      "file": "malla/n3129-suelo.bin",
+      "texture": "texturas/n3129.jpg",
+      "building": null,
+      "vertices": 2265,
+      "node": 3129,
+      "sha256": "eb187cd7c82f330cf0904d6bc536ede869d9467cdd10c60cfb205a7742f64f1b"
+    },
+    {
+      "file": "malla/n3130-suelo.bin",
+      "texture": "texturas/n3130.jpg",
+      "building": null,
+      "vertices": 5961,
+      "node": 3130,
+      "sha256": "82b23643abdec08eb284b7c86d05b212d00183cfab263671d7c3dec553e97942"
+    },
+    {
+      "file": "malla/n3133-suelo.bin",
+      "texture": "texturas/n3133.jpg",
+      "building": null,
+      "vertices": 22767,
+      "node": 3133,
+      "sha256": "c5780777c213233627b50dbd5318afbe458b0574b3f52d1f8cd1a5e24d1ae310"
+    },
+    {
+      "file": "malla/n3137-suelo.bin",
+      "texture": "texturas/n3137.jpg",
+      "building": null,
+      "vertices": 25956,
+      "node": 3137,
+      "sha256": "74d96dc9bb300a16df9a4d0d028862bacf42d3eadf5ec56bc76b838662a84b45"
+    },
+    {
+      "file": "malla/n3137-P01.bin",
+      "texture": "texturas/n3137.jpg",
+      "building": "P01",
+      "vertices": 1542,
+      "node": 3137,
+      "sha256": "6911902693c3749c200beafc76caa23b3d2eb29077a07d10c0cdd03158956627"
+    },
+    {
+      "file": "malla/n3137-P04.bin",
+      "texture": "texturas/n3137.jpg",
+      "building": "P04",
+      "vertices": 9,
+      "node": 3137,
+      "sha256": "01c1211c241dbf64581559f6bed969e561cccc760c3c8c2d4014acd8af2726e4"
+    },
+    {
+      "file": "malla/n3137-P06.bin",
+      "texture": "texturas/n3137.jpg",
+      "building": "P06",
+      "vertices": 255,
+      "node": 3137,
+      "sha256": "e319445533e0b6127d76c134a482f4831251dd801538d8b3e263557414c6c225"
+    },
+    {
+      "file": "malla/n3137-P07.bin",
+      "texture": "texturas/n3137.jpg",
+      "building": "P07",
+      "vertices": 2139,
+      "node": 3137,
+      "sha256": "c8d0bd78513c163850c9077a4b14b4f9069bfd9ac7f495425912b68e46e17e5c"
+    },
+    {
+      "file": "malla/n3145-suelo.bin",
+      "texture": "texturas/n3145.jpg",
+      "building": null,
+      "vertices": 8307,
+      "node": 3145,
+      "sha256": "77e55e2f03a1a0468cfa8b811b4131dd97e852044652a0015f09dbb7add5f0d7"
+    }
+  ],
+  "textures": [
+    {
+      "file": "texturas/n2924.jpg",
+      "source": "nodes/2924/textures/0.jpg",
+      "sha256": "1971c13cbc7899f467a8e7d376d12698b187a09fe0f255cd107f11365cbede4b",
+      "bytes": 192872
+    },
+    {
+      "file": "texturas/n2927.jpg",
+      "source": "nodes/2927/textures/0.jpg",
+      "sha256": "7bda79e1e395beb8dec8a237b541e9fb4a92675548bc24f2cbcc9b0b62f857c4",
+      "bytes": 170295
+    },
+    {
+      "file": "texturas/n2929.jpg",
+      "source": "nodes/2929/textures/0.jpg",
+      "sha256": "141f6b34c62dedb2082bb1d9fa68e0e87ef1219513315b85efd1795afe108d62",
+      "bytes": 198936
+    },
+    {
+      "file": "texturas/n2931.jpg",
+      "source": "nodes/2931/textures/0.jpg",
+      "sha256": "046212cbc76e850167d584018d655cea354529204538cc3aeda087224f159929",
+      "bytes": 260499
+    },
+    {
+      "file": "texturas/n2936.jpg",
+      "source": "nodes/2936/textures/0.jpg",
+      "sha256": "af5362717c877a55aefc69b4ddd67298808de8d9a330b557aca8993d15bf7421",
+      "bytes": 202565
+    },
+    {
+      "file": "texturas/n2939.jpg",
+      "source": "nodes/2939/textures/0.jpg",
+      "sha256": "18081b0359069e05bbe08c287a6dfda5ff0d800b64075e24c80c77fdafb3c6b5",
+      "bytes": 166504
+    },
+    {
+      "file": "texturas/n2945.jpg",
+      "source": "nodes/2945/textures/0.jpg",
+      "sha256": "3916485811ef888733be36cae7f0239163c07da78bb97d97f677d04332f176d9",
+      "bytes": 182735
+    },
+    {
+      "file": "texturas/n2946.jpg",
+      "source": "nodes/2946/textures/0.jpg",
+      "sha256": "1a41a97767bee6bb1173bce69e188df80d6747c64eab4db07d53ea2c7859cf1e",
+      "bytes": 144883
+    },
+    {
+      "file": "texturas/n2951.jpg",
+      "source": "nodes/2951/textures/0.jpg",
+      "sha256": "2e0b562308117f85282da123298b60a0c8d38b23e0b4886b1c0b542e440c71c7",
+      "bytes": 155930
+    },
+    {
+      "file": "texturas/n2954.jpg",
+      "source": "nodes/2954/textures/0.jpg",
+      "sha256": "2d3197c0aac67822b0156679e2d304d51d35db8569af3dcd235a5cb4dcff5517",
+      "bytes": 197730
+    },
+    {
+      "file": "texturas/n2957.jpg",
+      "source": "nodes/2957/textures/0.jpg",
+      "sha256": "712289ea04ae312350e8b9ed1eb46e525e52645d3cbc1e7a4fb27d562f7a40a0",
+      "bytes": 176155
+    },
+    {
+      "file": "texturas/n2961.jpg",
+      "source": "nodes/2961/textures/0.jpg",
+      "sha256": "49927f37764e22490ffe736d50119100278439cf8071975ee5ebfbb6e87c5f5a",
+      "bytes": 262821
+    },
+    {
+      "file": "texturas/n2970.jpg",
+      "source": "nodes/2970/textures/0.jpg",
+      "sha256": "9f40d6739d31041b325c5d918a1fc07aff2157b144edb15bfd0d071b4d04ec42",
+      "bytes": 196442
+    },
+    {
+      "file": "texturas/n2975.jpg",
+      "source": "nodes/2975/textures/0.jpg",
+      "sha256": "50296ba38abceca77f9d89cfd3563111dc6a70f61082e217a0ca9c88b4290a58",
+      "bytes": 199155
+    },
+    {
+      "file": "texturas/n2980.jpg",
+      "source": "nodes/2980/textures/0.jpg",
+      "sha256": "1d4fe49a4a7eb3aeaf166bc6c3f86a7acd27edd8818025414f3e4f0ae0d33e10",
+      "bytes": 267232
+    },
+    {
+      "file": "texturas/n3096.jpg",
+      "source": "nodes/3096/textures/0.jpg",
+      "sha256": "d023763192528c4a0fc0339c7a9d512185aafcf58c0cb5c45cb6272f18c941ef",
+      "bytes": 198267
+    },
+    {
+      "file": "texturas/n3101.jpg",
+      "source": "nodes/3101/textures/0.jpg",
+      "sha256": "3281b31ef956a618fdc4830a6c82f8afd39e8dcf035efc1491bb500878567357",
+      "bytes": 185142
+    },
+    {
+      "file": "texturas/n3102.jpg",
+      "source": "nodes/3102/textures/0.jpg",
+      "sha256": "b34ed7cd43c3d40ab3774d8a7291b57be27d195ec834aa3a88d691a212bde537",
+      "bytes": 195224
+    },
+    {
+      "file": "texturas/n3110.jpg",
+      "source": "nodes/3110/textures/0.jpg",
+      "sha256": "a6ce46f30b4add72c738816b3173479ed3f67ab8e5bb08ff7a224c6f703f7cb5",
+      "bytes": 285688
+    },
+    {
+      "file": "texturas/n3127.jpg",
+      "source": "nodes/3127/textures/0.jpg",
+      "sha256": "748e76a19b99c6c8e65df34a98f79c7809e647d6401a92f00ac590f32a2d2e8c",
+      "bytes": 180832
+    },
+    {
+      "file": "texturas/n3129.jpg",
+      "source": "nodes/3129/textures/0.jpg",
+      "sha256": "92dbd7ab08aa8c07a4216ffa88345683f1a2543c0da7c10570ff2c104b6d153e",
+      "bytes": 252653
+    },
+    {
+      "file": "texturas/n3130.jpg",
+      "source": "nodes/3130/textures/0.jpg",
+      "sha256": "5868aa3be424009bb03c93b49c69a2218ce0cda63a7adccee19f3d6b1afd42c9",
+      "bytes": 254486
+    },
+    {
+      "file": "texturas/n3133.jpg",
+      "source": "nodes/3133/textures/0.jpg",
+      "sha256": "a07889e8eeac87e13793578c790494abfb5a2fdc093e22c879d2cb60fae0861a",
+      "bytes": 276973
+    },
+    {
+      "file": "texturas/n3137.jpg",
+      "source": "nodes/3137/textures/0.jpg",
+      "sha256": "49fa439e0af35b42a030ba2ed478c4615f59775d87b908be04ffa3174222e2a9",
+      "bytes": 268714
+    },
+    {
+      "file": "texturas/n3145.jpg",
+      "source": "nodes/3145/textures/0.jpg",
+      "sha256": "9d1c5ba469c252b5f93b05a48c05fd0b1ee319584ea6800dae570a310993f236",
+      "bytes": 285874
+    }
+  ],
+  "buildings": {
+    "P01": {
+      "height_above_visual_ground_m": 16.088299370197547,
+      "vertices": 2628
+    },
+    "P02": {
+      "height_above_visual_ground_m": 7.422081218587664,
+      "vertices": 3540
+    },
+    "P03": {
+      "height_above_visual_ground_m": 8.187108130881825,
+      "vertices": 2547
+    },
+    "P04": {
+      "height_above_visual_ground_m": 9.906957889761998,
+      "vertices": 5379
+    },
+    "P05": {
+      "height_above_visual_ground_m": 9.656583431375566,
+      "vertices": 3696
+    },
+    "P06": {
+      "height_above_visual_ground_m": 14.19954872550852,
+      "vertices": 6093
+    },
+    "P07": {
+      "height_above_visual_ground_m": 12.409363566950105,
+      "vertices": 6054
+    },
+    "P08": {
+      "height_above_visual_ground_m": 18.559542678629896,
+      "vertices": 4023
+    },
+    "P09": {
+      "height_above_visual_ground_m": 13.558040641921707,
+      "vertices": 2478
+    },
+    "P10": {
+      "height_above_visual_ground_m": 11.89901555571305,
+      "vertices": 2067
+    },
+    "P11": {
+      "height_above_visual_ground_m": 11.574462198748733,
+      "vertices": 5484
+    },
+    "P12": {
+      "height_above_visual_ground_m": 12.903059410474725,
+      "vertices": 4902
+    },
+    "P13": {
+      "height_above_visual_ground_m": 7.688935785922695,
+      "vertices": 4533
+    },
+    "P14": {
+      "height_above_visual_ground_m": 18.55182225245653,
+      "vertices": 14028
+    },
+    "P15": {
+      "height_above_visual_ground_m": 8.650571460459162,
+      "vertices": 4314
+    },
+    "P16": {
+      "height_above_visual_ground_m": 9.075113372902706,
+      "vertices": 1941
+    },
+    "P17": {
+      "height_above_visual_ground_m": 14.11573778357203,
+      "vertices": 6510
+    },
+    "P18": {
+      "height_above_visual_ground_m": 8.874642206116823,
+      "vertices": 2523
+    }
+  },
+  "terrain_vertices": 321441,
+  "total_vertices": 404181,
+  "source_nodes": 25,
+  "candidate_leaf_nodes": 30,
+  "original_uvs_preserved": true,
+  "texture_bytes_unchanged": true,
+  "layout": "little-endian Float32 interleaved x,y,z,u,v; 20 bytes/vertex; triangle list",
+  "coordinates": "local x=east, y=source height - vertical origin, z=-north",
+  "limitations": [
+    "Partición por predio, no segmentación semántica validada de edificios",
+    "Pueden acompañar a la partición vegetación y otros elementos de la malla",
+    "La referencia visual de suelo se estima del mínimo por celdas y un plano; no es un MDT validado",
+    "Geometría y fotografías proceden de la malla original; la respuesta estructural sigue siendo hipotética",
+    "Los pisos se distribuyen a lo alto de la partición como aproximación visual; no identifica losas reales",
+    "Los triángulos de borde se asignan por centroide; pueden aparecer separaciones entre particiones al exagerar el movimiento"
+  ],
+  "resources": {
+    "elapsed_s": 1.59
+  }
+}

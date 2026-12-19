@@ -1,0 +1,802 @@
+{
+  "kind": "illustrative_surface_damage",
+  "dt_s": 0.04,
+  "samples": 1587,
+  "atlas_channels": {
+    "R": "modal state at instant, unchanged",
+    "G": "P(moderate or greater)*255, unchanged",
+    "B": "0..255 cumulative visual growth after first nonzero modal state",
+    "A": "final conditional modal state 0..4; not opacity"
+  },
+  "profiles": [
+    {
+      "scenario": "bajo",
+      "profile": 0,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 1,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 2,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 3,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 4,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 5,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 6,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 7,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 8,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 9,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 10,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00454873,
+      "first_active_sample": 348,
+      "debris_events_s": [
+        13.92,
+        13.92,
+        13.96
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 11,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00435071,
+      "first_active_sample": 117,
+      "debris_events_s": [
+        4.72,
+        7.44,
+        7.84
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 12,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "bajo",
+      "profile": 13,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00438583,
+      "first_active_sample": 119,
+      "debris_events_s": [
+        5.72,
+        6.16,
+        7.88
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 14,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00455001,
+      "first_active_sample": 121,
+      "debris_events_s": [
+        4.92,
+        6.44,
+        6.44
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 15,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00430057,
+      "first_active_sample": 195,
+      "debris_events_s": [
+        7.8,
+        7.84,
+        7.84
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 16,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00433766,
+      "first_active_sample": 135,
+      "debris_events_s": [
+        5.44,
+        6.44,
+        6.48
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 17,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00447702,
+      "first_active_sample": 125,
+      "debris_events_s": [
+        7.92,
+        7.92,
+        7.96
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 18,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00435928,
+      "first_active_sample": 159,
+      "debris_events_s": [
+        6.36,
+        6.8,
+        6.8
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 19,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00444187,
+      "first_active_sample": 197,
+      "debris_events_s": [
+        7.92,
+        7.92,
+        7.96
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 20,
+      "target_state": 2,
+      "onset_drift_ratio": 0.0043213,
+      "first_active_sample": 356,
+      "debris_events_s": [
+        14.28,
+        14.32,
+        14.36
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 21,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00328777,
+      "first_active_sample": 124,
+      "debris_events_s": [
+        5.48,
+        6.56,
+        7.8
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 22,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00334979,
+      "first_active_sample": 126,
+      "debris_events_s": [
+        8.04,
+        8.08,
+        14.28
+      ]
+    },
+    {
+      "scenario": "bajo",
+      "profile": 23,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00338604,
+      "first_active_sample": 128,
+      "debris_events_s": [
+        5.2,
+        7.44,
+        8.16
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 0,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 1,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 2,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 3,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 4,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 5,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 6,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "medio",
+      "profile": 7,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00656189,
+      "first_active_sample": 103,
+      "debris_events_s": [
+        4.16,
+        7.12,
+        7.16
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 8,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00648728,
+      "first_active_sample": 103,
+      "debris_events_s": [
+        4.16,
+        4.2,
+        4.2
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 9,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00519827,
+      "first_active_sample": 103,
+      "debris_events_s": [
+        4.16,
+        4.16,
+        4.2
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 10,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00479936,
+      "first_active_sample": 98,
+      "debris_events_s": [
+        4.2,
+        4.2,
+        13.92
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 11,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00484529,
+      "first_active_sample": 98,
+      "debris_events_s": [
+        4.24,
+        4.72,
+        7.8
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 12,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00481128,
+      "first_active_sample": 104,
+      "debris_events_s": [
+        4.2,
+        4.24,
+        13.92
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 13,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00436228,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.28,
+        4.76,
+        6.16
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 14,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00450467,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.8,
+        4.88,
+        6.44
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 15,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00514728,
+      "first_active_sample": 106,
+      "debris_events_s": [
+        4.72,
+        7.4,
+        7.8
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 16,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00429273,
+      "first_active_sample": 107,
+      "debris_events_s": [
+        4.8,
+        4.92,
+        6.44
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 17,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00450888,
+      "first_active_sample": 101,
+      "debris_events_s": [
+        4.92,
+        5.0,
+        7.92
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 18,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00466191,
+      "first_active_sample": 108,
+      "debris_events_s": [
+        4.8,
+        5.36,
+        6.36
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 19,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00468119,
+      "first_active_sample": 121,
+      "debris_events_s": [
+        4.92,
+        7.88,
+        7.92
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 20,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00460404,
+      "first_active_sample": 123,
+      "debris_events_s": [
+        5.0,
+        5.12,
+        14.32
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 21,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00340379,
+      "first_active_sample": 108,
+      "debris_events_s": [
+        4.84,
+        4.88,
+        5.48
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 22,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00332192,
+      "first_active_sample": 101,
+      "debris_events_s": [
+        4.96,
+        5.04,
+        14.24
+      ]
+    },
+    {
+      "scenario": "medio",
+      "profile": 23,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00366105,
+      "first_active_sample": 123,
+      "debris_events_s": [
+        5.0,
+        5.08,
+        7.48
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 0,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 1,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 2,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 3,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 4,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 5,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00733471,
+      "first_active_sample": 108,
+      "debris_events_s": [
+        4.36,
+        4.36,
+        7.04
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 6,
+      "target_state": 0,
+      "onset_drift_ratio": 0,
+      "first_active_sample": null,
+      "debris_events_s": []
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 7,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00686957,
+      "first_active_sample": 102,
+      "debris_events_s": [
+        4.12,
+        6.92,
+        7.16
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 8,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00741796,
+      "first_active_sample": 97,
+      "debris_events_s": [
+        4.16,
+        4.16,
+        4.2
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 9,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00464619,
+      "first_active_sample": 96,
+      "debris_events_s": [
+        4.12,
+        4.16,
+        4.2
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 10,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00568158,
+      "first_active_sample": 97,
+      "debris_events_s": [
+        4.16,
+        4.2,
+        13.92
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 11,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00497236,
+      "first_active_sample": 97,
+      "debris_events_s": [
+        3.92,
+        4.24,
+        4.72,
+        7.4,
+        7.84
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 12,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00458906,
+      "first_active_sample": 97,
+      "debris_events_s": [
+        4.16,
+        4.2,
+        13.92
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 13,
+      "target_state": 3,
+      "onset_drift_ratio": 0.0051563,
+      "first_active_sample": 98,
+      "debris_events_s": [
+        4.24,
+        4.28,
+        4.72,
+        5.72,
+        6.68
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 14,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00479496,
+      "first_active_sample": 98,
+      "debris_events_s": [
+        4.0,
+        4.8,
+        4.84,
+        5.44,
+        6.44
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 15,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00436946,
+      "first_active_sample": 98,
+      "debris_events_s": [
+        4.24,
+        4.72,
+        7.8
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 16,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00503221,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.32,
+        4.8,
+        4.88,
+        6.4,
+        6.44
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 17,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00454498,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.04,
+        4.88,
+        4.96,
+        7.92,
+        7.96
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 18,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00429883,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.76,
+        4.84,
+        6.36
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 19,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00484679,
+      "first_active_sample": 100,
+      "debris_events_s": [
+        4.88,
+        4.96,
+        7.92
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 20,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00476594,
+      "first_active_sample": 101,
+      "debris_events_s": [
+        4.92,
+        4.96,
+        5.04,
+        14.24,
+        14.32
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 21,
+      "target_state": 2,
+      "onset_drift_ratio": 0.00376828,
+      "first_active_sample": 99,
+      "debris_events_s": [
+        4.8,
+        4.88,
+        5.48
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 22,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00380027,
+      "first_active_sample": 100,
+      "debris_events_s": [
+        4.92,
+        4.96,
+        5.0,
+        8.04,
+        14.28
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "profile": 23,
+      "target_state": 3,
+      "onset_drift_ratio": 0.00328017,
+      "first_active_sample": 93,
+      "debris_events_s": [
+        4.48,
+        4.96,
+        5.04,
+        5.12,
+        8.12
+      ]
+    }
+  ],
+  "limits": [
+    "Grietas y desprendimientos ilustrativos, no fractura o trayectoria de escombros calculada",
+    "La textura original no se modifica",
+    "Sin lesiones asignadas donde no hay pisos o el estado modal final es cero"
+  ]
+}

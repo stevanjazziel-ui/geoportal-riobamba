@@ -1,0 +1,65 @@
+{
+  "interpretation": "Comparison of requested production calculations; not independent validation",
+  "cases": [
+    {
+      "scenario": "bajo",
+      "pga_unchanged_g": 0.19604095066708582,
+      "previous_ground_peak_m": 0.18829928426140877,
+      "new_ground_peak_m": 0.1049176431082601,
+      "previous_counts_modal": [
+        1704,
+        0,
+        213,
+        0,
+        0
+      ],
+      "new_counts_modal": [
+        1917,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "scenario": "medio",
+      "pga_unchanged_g": 0.3719060537589311,
+      "previous_ground_peak_m": 0.35721946612172456,
+      "new_ground_peak_m": 0.2942324802505456,
+      "previous_counts_modal": [
+        1214,
+        0,
+        660,
+        43,
+        0
+      ],
+      "new_counts_modal": [
+        1164,
+        0,
+        729,
+        24,
+        0
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "pga_unchanged_g": 0.47915116437322186,
+      "previous_ground_peak_m": 0.46022946225003375,
+      "new_ground_peak_m": 0.5540647714973489,
+      "previous_counts_modal": [
+        1063,
+        0,
+        739,
+        115,
+        0
+      ],
+      "new_counts_modal": [
+        839,
+        0,
+        944,
+        134,
+        0
+      ]
+    }
+  ]
+}

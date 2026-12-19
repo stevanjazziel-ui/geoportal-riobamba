@@ -1,0 +1,30 @@
+{
+  "alcance": "Misma celda de referencia y fuente; suelo estimado frente al original rocoso, no diferencia V1-V2",
+  "resultados": [
+    {
+      "escenario": "bajo",
+      "celda": 565,
+      "PGA_roca_g": 0.128149232188421,
+      "PGA_suelo_urbano_g": 0.19604095066708582,
+      "cambio_porcentaje": 52.97863851329359,
+      "Vs30_estimado_m_s": 210.0
+    },
+    {
+      "escenario": "medio",
+      "celda": 565,
+      "PGA_roca_g": 0.3114795180033575,
+      "PGA_suelo_urbano_g": 0.3719060537589311,
+      "cambio_porcentaje": 19.399842449647764,
+      "Vs30_estimado_m_s": 210.0
+    },
+    {
+      "escenario": "fuerte",
+      "celda": 565,
+      "PGA_roca_g": 0.45509745609495195,
+      "PGA_suelo_urbano_g": 0.47915116437322186,
+      "cambio_porcentaje": 5.285397216821908,
+      "Vs30_estimado_m_s": 210.0
+    }
+  ],
+  "limitacion": "Ajuste de amplitud GMPE y respuesta lineal existente; registro temporal normalizado conservado; no respuesta estratigrafica ni interaccion suelo-estructura calculada"
+}

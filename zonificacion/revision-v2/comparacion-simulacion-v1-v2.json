@@ -1,0 +1,58 @@
+{
+  "source_parameters_unchanged": true,
+  "calculation": "Recalculo solicitado; no pruebas ni navegador",
+  "mesh_sites": 4719,
+  "mesh_changed_class": 0,
+  "mesh_changed_vs30": 0,
+  "grid_sites": 725,
+  "grid_changed_class": 22,
+  "grid_changed_vs30": 22,
+  "profiles": {
+    "indeterminado": 1653,
+    "D": 3066
+  },
+  "scenarios": [
+    {
+      "scenario": "bajo",
+      "pga_field": "value (PGA mediana GMPE, g)",
+      "grid_changed_pga_cells": 22,
+      "grid_max_abs_pga_change_g": 0.008480999477111978,
+      "old_grid_minmax_g": [
+        0.17854110150983366,
+        0.22871683906942608
+      ],
+      "new_grid_minmax_g": [
+        0.17854110150983366,
+        0.22871683906942608
+      ]
+    },
+    {
+      "scenario": "medio",
+      "pga_field": "value (PGA mediana GMPE, g)",
+      "grid_changed_pga_cells": 22,
+      "grid_max_abs_pga_change_g": 0.022344836319654948,
+      "old_grid_minmax_g": [
+        0.3572914918137702,
+        0.47907771218645145
+      ],
+      "new_grid_minmax_g": [
+        0.3572914918137702,
+        0.47907771218645145
+      ]
+    },
+    {
+      "scenario": "fuerte",
+      "pga_field": "value (PGA mediana GMPE, g)",
+      "grid_changed_pga_cells": 22,
+      "grid_max_abs_pga_change_g": 0.03843229066011011,
+      "old_grid_minmax_g": [
+        0.4700561758606802,
+        0.5601936903963072
+      ],
+      "new_grid_minmax_g": [
+        0.4700561758606802,
+        0.5601936903963072
+      ]
+    }
+  ]
+}

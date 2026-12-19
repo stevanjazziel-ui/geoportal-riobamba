@@ -1,0 +1,194 @@
+[
+  {
+    "unidad": "u_geom_riobamba_a.150",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 275131.5786726671,
+    "soporte_D": 0.999999999999853,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.125",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 103.00970458477242,
+    "soporte_D": 0.9999999999984226,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.137",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 278088.26414506446,
+    "soporte_D": 1.0000000000000009,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.138",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 72511.0046934567,
+    "soporte_D": 0.999999999999999,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.141",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 70673.3856814982,
+    "soporte_D": 1.0000000000000215,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.139",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 19045.959550557964,
+    "soporte_D": 0.9999999999999469,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.145",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 73897.57941854312,
+    "soporte_D": 0.9999999999999435,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.146",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 3971849.7732729428,
+    "soporte_D": 0.9999999999999979,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.140",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 769500.4462464105,
+    "soporte_D": 0.9999999999999871,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.142",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 1175998.9590646152,
+    "soporte_D": 1.0000000000000013,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.147",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 345744.03810613666,
+    "soporte_D": 1.0000000000000129,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.144",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 164824.22039410565,
+    "soporte_D": 0.9999999999999007,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.148",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 52194.05887257474,
+    "soporte_D": 1.0,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.149",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 1392272.708672337,
+    "soporte_D": 0.9999999999999931,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.151",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 927249.9203937721,
+    "soporte_D": 0.9999999999999907,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.434",
+    "geoforma": "LAHAR ANTIGUO",
+    "area_m2": 240312.11914394237,
+    "soporte_D": 0.9999999999999152,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.437",
+    "geoforma": "LAHAR ANTIGUO",
+    "area_m2": 2171.9044004008138,
+    "soporte_D": 0.9999999999999991,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.445",
+    "geoforma": "LAHAR ANTIGUO",
+    "area_m2": 1771.566792622336,
+    "soporte_D": 0.9999999999950637,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.468",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 93322.57635788558,
+    "soporte_D": 1.0,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.522",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 140472.99264879146,
+    "soporte_D": 1.0000000000000009,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.521",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 15181.017924516284,
+    "soporte_D": 1.0000000000000002,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.523",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 473294.4467479711,
+    "soporte_D": 1.0000000000000115,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.585",
+    "geoforma": "VERTIENTE DE LAHAR ANTIGUO",
+    "area_m2": 17514.61526562162,
+    "soporte_D": 0.9999999999994328,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  },
+  {
+    "unidad": "u_geom_riobamba_a.586",
+    "geoforma": "SUPERFICIE DE LAHAR ANTIGUO",
+    "area_m2": 190903.94571320937,
+    "soporte_D": 1.0000000000000038,
+    "aceptada": true,
+    "exclusion_humedad_m2": 0.0
+  }
+]

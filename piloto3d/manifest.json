@@ -1,0 +1,93 @@
+{
+  "state": "complete_hypothetical_pilot",
+  "scientific_approval": false,
+  "integral": false,
+  "buildings": 18,
+  "parcels": 25,
+  "cases": [
+    {
+      "id": "bajo",
+      "label": "Bajo",
+      "magnitude_mw": 5.5,
+      "file": "bajo.json",
+      "pga_target_g": 0.19920182080614243,
+      "maximum_roof_relative_m": 0.03671867027878761,
+      "maximum_ground_displacement_m": 0.10660928479859381
+    },
+    {
+      "id": "medio",
+      "label": "Medio",
+      "magnitude_mw": 6.5,
+      "file": "medio.json",
+      "pga_target_g": 0.40398057962703904,
+      "maximum_roof_relative_m": 0.21159443259239197,
+      "maximum_ground_displacement_m": 0.31960815564934125
+    },
+    {
+      "id": "fuerte",
+      "label": "Fuerte",
+      "magnitude_mw": 7.0,
+      "file": "fuerte.json",
+      "pga_target_g": 0.5169520844414897,
+      "maximum_roof_relative_m": 0.3078053593635559,
+      "maximum_ground_displacement_m": 0.5977757330837856
+    }
+  ],
+  "dt_integration_s": 0.005,
+  "dt_render_data_s": 0.04,
+  "original_common_samples": 2674,
+  "original_common_duration_s": 53.46,
+  "input_processing": {
+    "detrend": "subtract mean",
+    "taper": "Tukey 10%",
+    "padding_before_s": 2,
+    "padding_after_s": 8,
+    "highpass_hz": 0.1,
+    "filter": "Butterworth 4th order zero phase",
+    "end_constraints": "subtract affine acceleration so integrated final velocity and displacement are zero; imposed, not observed",
+    "correction_e_m_s2": [
+      -0.0012714073005179165,
+      3.0060948765945064e-05
+    ],
+    "correction_n_m_s2": [
+      0.00018380064456526292,
+      -4.333346808321862e-06
+    ],
+    "component_normalization": "shared factor so largest component peak equals target PGA; not RotD50 or spectral matching"
+  },
+  "ground_source_sha256": {
+    "ns": "fd6e0ec6ec0d8eb8ff01152ce86b8f2a815f18fd95bdc32fc7a655cd70dd45b0",
+    "ew": "f00c29bd478635f30a060ca5fe9b02cea3ce9745e39e565470fcc4bffdf9db1e"
+  },
+  "model_source_sha256": {
+    "modelo.py": "b5e8e07e2a6aa584f17ea8d65f701b6a50545168bc9ed693f2edd51782f79206",
+    "preparar.py": "71d5f9a3098fa9b3ffdf515332aae968d16e474fad05152e15214cb20a208146"
+  },
+  "resources": {
+    "elapsed_s": 11.47,
+    "tokens": "no disponibles",
+    "peak_memory": "no medida"
+  },
+  "references": [
+    "https://opensees.github.io/OpenSeesDocumentation/user/manual/model/pattern/uniformExcitationPattern.html",
+    "https://opensees.github.io/OpenSeesDocumentation/user/manual/analysis/integrator/Newmark.html",
+    "https://escweb.wr.usgs.gov/nsmp-data/processing.html",
+    "https://vibrationdata.com/elcentro.htm"
+  ],
+  "products": {
+    "manzana.json": "557ed57fd36da0013b6af7d8078437277226194c2ee14164fc12b72132f043e4",
+    "bajo.json": "fe81a79a81f75a10006c12473c39a3471df1f07d1a2e5e748e7dfd23d810b09f",
+    "medio.json": "9203c1a65bbf6ab5e259c8bf5944d370a37f1701bbf7691dd7d5158df284e80c",
+    "fuerte.json": "d8050153fafc7f962fe27c296e967fc46daa4566589b0fba3641a61e0c3ae050",
+    "verificacion.json": "11eaf6fbe32bd33993bdf16c1e2e474069c2ab1cd7d614bea48b7b3dd2050286"
+  },
+  "active_site": {
+    "mode": "preliminary_secondary_spatial",
+    "official": false
+  },
+  "soil_report": "../zonificacion/README.md",
+  "historical_verification": "Earlier uniform-soil reports do not validate these spatial products",
+  "temporal_method": "conditional_spectrum_conditioned",
+  "active_dynamics": "../zonificacion/dinamica/manifest.json",
+  "browser_review": "Pendiente de revision manual del usuario; sin pruebas ni navegador en esta entrega"
+}

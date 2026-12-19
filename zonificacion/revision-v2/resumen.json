@@ -1,0 +1,73 @@
+{
+  "estado": "Zonificacion geotecnica preliminar basada en informacion secundaria; no microzonificacion oficial",
+  "official": false,
+  "scientific_approval": false,
+  "limite": {
+    "source": "D:/codex/_tmp_limites_urb_rur/LIMITES_URBANOS_RURALES/LIMITES_URBANO_RURAL_PUGS2025.shp",
+    "OBJECTID": 10,
+    "version": "copia PUGS2025 reutilizada de proyectos anteriores",
+    "area_km2": 30.94547015261291,
+    "legal_recertification": false
+  },
+  "version1": {
+    "C": {
+      "km2": 0.012631707322483289,
+      "porcentaje": 0.04081924514375723
+    },
+    "D": {
+      "km2": 16.36389801799763,
+      "porcentaje": 52.87978478690501
+    },
+    "E": {
+      "km2": 0.4710901517513178,
+      "porcentaje": 1.5223234593885813
+    },
+    "indeterminado": {
+      "km2": 14.097854680913835,
+      "porcentaje": 45.5570867444826
+    }
+  },
+  "version2": {
+    "C": {
+      "km2": 0.012631707322483273,
+      "porcentaje": 0.04081924514375718
+    },
+    "D": {
+      "km2": 27.12792810226153,
+      "porcentaje": 87.66364824472043
+    },
+    "E": {
+      "km2": 0.47109015175131813,
+      "porcentaje": 1.5223234593885826
+    },
+    "indeterminado": {
+      "km2": 3.3338245966496634,
+      "porcentaje": 10.7732232866663
+    }
+  },
+  "cambio_indeterminado_a_D_km2": 10.764030084263895,
+  "fuera_cobertura_v1_km2": 0.5305075837956257,
+  "contexto": {
+    "barrios": 188,
+    "vias_principales": 422,
+    "rio_chibunga": 1,
+    "quebrada_referencial": 1,
+    "equipamientos": 22,
+    "predios_malla": 6921,
+    "edificaciones_referencia": 1917
+  },
+  "rectangulos": {
+    "usgs": "Escalones de clases del mapa global; render de 152.874 m, soporte efectivo ~900 m, no contactos geologicos precisos",
+    "historico": "Mascara rectangular del rotulo [110:229,188:248] y flecha [224:294,201:229]; informacion oculta, no unidad de suelo",
+    "procesamiento": "V1 union de cobertura IGM de 77.23 km2 no era limite oficial; cortes por intervalos y georreferencia historica condicionada",
+    "oclusiones_historicas_km2": 2.028360160735133
+  },
+  "metodo": "Sin suavizado, interpolacion ni entrenamiento. Nuevas D solo en unidades cartografiadas de lahar antiguo con soporte USGS D completo y exclusiones por alertas; se conservan estimaciones V1 y bordes de fuente auditables. Textura pedologica no se convierte en Vs30.",
+  "recursos": {
+    "segundos": 5.02,
+    "tokens": null,
+    "memoria_pico": null
+  },
+  "integral": false,
+  "project_verify": "No ejecutado: usuario reserva las comprobaciones; expediente sin cierre integral certificado"
+}

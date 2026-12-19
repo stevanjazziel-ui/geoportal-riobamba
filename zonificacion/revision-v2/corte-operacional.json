@@ -1,0 +1,16 @@
+{
+  "fecha": "2026-12-17",
+  "engine_protected": "GeoRaga 0.4.1; Ecosystem y Sim Engine congelados",
+  "engine_modified": false,
+  "operations": [
+    "overlay determinista local",
+    "cartografia",
+    "integracion sismica existente recalculada"
+  ],
+  "tokens": null,
+  "tokens_reason": "Medicion no disponible en herramientas",
+  "peak_memory": null,
+  "verification": "No pruebas, navegador ni project-verify por instruccion del usuario",
+  "integral": false,
+  "publicado": false
+}
