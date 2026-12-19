@@ -360,7 +360,15 @@ async function main(){
   el('damage').onchange=()=>shader.uniforms.showDamage.value=el('damage').checked;
   el('time').oninput=()=>{playing=false;t=Number(el('time').value);show();};
   el('reset').onclick=()=>{playing=false;t=0;show();};
-  el('play').onclick=()=>{if(t>=duration)t=0;playing=!playing;last=performance.now();show();};
+  el('play').onclick=()=>{
+    if(t>=duration)t=0;
+    playing=!playing;
+    if(playing&&el('display').value==='2'){
+      el('display').value='0';
+      el('display').onchange();
+    }
+    last=performance.now();show();
+  };
   renderer.setAnimationLoop(now=>{
     if(playing){
       t=Math.min(duration,t+Math.max(0,now-last)/1000);playing=t<duration;show();
