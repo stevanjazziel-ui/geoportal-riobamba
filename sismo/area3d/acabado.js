@@ -6,7 +6,7 @@ export function photoFilter(model,scene){
   const gl=context._gl;
   const ext=gl.getExtension('EXT_texture_filter_anisotropic');
   if(!ext)return;
-  const limit=Math.min(8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+  const limit=Math.min(16,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
   const nodes=model._sceneGraph?.components?.nodes??model._loader?.components?.nodes??[];
   for(const node of nodes)for(const primitive of node.primitives??[]){
    const texture=primitive.material?.pbrMetallicRoughness?.baseColorTexture?.texture;
@@ -27,7 +27,7 @@ export function photographicDetail(C,viewer,origin,quality){
   name:'riobamba_foto_detalle_v7',
   uniforms:{strength:()=>{
    const distance=C.Cartesian3.distance(viewer.camera.positionWC,origin);
-   return (quality()==='alto'?1.0:.65)*Math.max(0,Math.min(1,(7500-distance)/3500));
+   return (quality()==='alto'?.70:.40)*Math.max(0,Math.min(1,(7500-distance)/3500));
   }},
   fragmentShader:`
   uniform sampler2D colorTexture;
@@ -60,4 +60,31 @@ export function photographicDetail(C,viewer,origin,quality){
   }`
  });
  return viewer.scene.postProcessStages.add(stage);
+}
+
+let worker,requestId=0,cachePromise;
+const pending=new Map();
+export async function restoredTexture(id,blob){
+ if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')return blob;
+ const key=new URL('fotos-restauradas/'+id+'.jpg?v=8',location.href);
+ cachePromise??=window.caches?.open('riobamba-fotografias-restauradas-v8').catch(()=>null)??Promise.resolve(null);
+ const storage=await cachePromise;
+ try{const saved=await storage?.match(key);if(saved)return await saved.blob();}catch(_){}
+ try{
+  if(!worker){
+   worker=new Worker(new URL('./foto-worker.js?v=1',import.meta.url));
+   worker.onmessage=({data})=>{
+    const task=pending.get(data.id);if(!task)return;
+    pending.delete(data.id);clearTimeout(task.timer);task.resolve(data.blob??task.original);
+   };
+   worker.onerror=()=>{for(const task of pending.values()){clearTimeout(task.timer);task.resolve(task.original);}pending.clear();worker.terminate();worker=null;};
+  }
+  const revision=++requestId;
+  const restored=await new Promise(resolve=>{
+   const timer=setTimeout(()=>{pending.delete(revision);resolve(blob);},20000);
+   pending.set(revision,{resolve,original:blob,timer});worker.postMessage({id:revision,blob});
+  });
+  if(storage&&restored!==blob)void storage.put(key,new Response(restored)).catch(()=>{});
+  return restored;
+ }catch(_){return blob;}
 }
