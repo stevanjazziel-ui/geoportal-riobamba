@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riobamba · Edificios en movimiento</title>
+<script type="importmap">{"imports":{"three":"../piloto3d/vendor/three.module.js"}}</script>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#142632;color:#eef6f5}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 16px;background:#102731;flex-wrap:wrap}
+nav{display:flex;gap:12px;flex-wrap:wrap}a{color:#a0ded2}main{display:flex;min-height:0;flex:1}
+aside{width:290px;padding:18px;overflow:auto;background:#142c36}h1{margin:0;font-size:1.3rem}
+#view{flex:1;min-width:0;position:relative;background:#b9ccd2}canvas{display:block;touch-action:none}
+fieldset{border:0;padding:0;margin:0 0 12px}label,legend{font-weight:600}
+button,select{border:1px solid #567887;border-radius:7px;padding:7px 9px;background:#203d48;color:#f1f8f8;cursor:pointer}
+button[aria-pressed=true],#play{background:#9cdecd;color:#102c32}button:disabled{opacity:.45;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}p{font-size:.87rem;line-height:1.5}small{color:#c5d9dc}
+input[type=range]{width:100%}#labels{position:absolute;left:12px;right:12px;bottom:12px;pointer-events:none;color:white;text-shadow:0 1px 2px black}
+.key{display:inline-flex;align-items:center;gap:5px;margin-right:10px}.key i{width:12px;height:12px;border-radius:3px}
+@media(max-width:700px){main{flex-direction:column}aside{width:auto;max-height:39vh}header{font-size:.78rem}}
+</style>
+<body>
+<header><h1>Riobamba · Edificios en movimiento</h1><nav><a href="../">Mapa de sacudida</a><a href="../area3d/">Piloto con texturas</a></nav></header>
+<main>
+<aside>
+ <fieldset id="cases"><legend>Escenario</legend><div class="row">
+  <button data-case="bajo" aria-pressed="false">Bajo</button><button data-case="medio" aria-pressed="true">Medio</button><button data-case="fuerte" aria-pressed="false">Fuerte</button>
+ </div></fieldset>
+ <div class="row"><button id="play" disabled>▶ Ver sismo</button><button id="reset" disabled>Reiniciar</button></div>
+ <label for="time">Tiempo <output id="clock">0,00 s</output></label>
+ <input type="range" id="time" min="0" max="0" step=".04" value="0" disabled>
+ <p><label for="amp">Escala del movimiento</label> <select id="amp"><option value="1">1×</option><option value="10">10×</option><option value="25" selected>25×</option><option value="50">50×</option></select></p>
+ <div class="row"><button id="detail">Acercar al centro</button><button id="overview">Ver toda la ciudad</button></div>
+ <p><label><input id="damage" type="checkbox" checked> Mostrar daño por deriva</label></p>
+ <p><span class="key"><i style="background:#c4bfb0"></i>Bajo el primer umbral</span><span class="key"><i style="background:#dfb54f"></i>Leve</span><span class="key"><i style="background:#e48143"></i>Moderado</span><span class="key"><i style="background:#bd5340"></i>Extenso</span><span class="key"><i style="background:#823454"></i>Completo</span></p>
+ <p id="status" role="status">Cargando huellas urbanas…</p>
+ <small>Prototipo hipotético de dos pisos, altura supuesta de 6 m y suelo representado por la grilla del modelo. Los colores y marcas indican umbrales del prototipo, sin diagnóstico de edificios. Base plana. Huellas inferidas de <a href="https://sites.research.google/open-buildings/">Google Open Buildings v3</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</small>
+</aside>
+<div id="view" aria-label="Vista tridimensional del área urbana"><div id="labels">Arrastra para girar · rueda para acercar</div></div>
+</main>
+<script type="module" src="urbano.js?v=1"></script>
+</body>
+</html>
