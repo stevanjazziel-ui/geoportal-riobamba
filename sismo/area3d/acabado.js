@@ -24,10 +24,10 @@ export function photoFilter(model,scene){
 // flat areas, clamp to the neighbourhood and fade out in the regional view.
 export function photographicDetail(C,viewer,origin,quality){
  const stage=new C.PostProcessStage({
-  name:'riobamba_foto_detalle_v6',
+  name:'riobamba_foto_detalle_v7',
   uniforms:{strength:()=>{
    const distance=C.Cartesian3.distance(viewer.camera.positionWC,origin);
-   return (quality()==='alto'?.78:.42)*Math.max(0,Math.min(1,(7500-distance)/3500));
+   return (quality()==='alto'?1.0:.65)*Math.max(0,Math.min(1,(7500-distance)/3500));
   }},
   fragmentShader:`
   uniform sampler2D colorTexture;
@@ -47,9 +47,15 @@ export function photographicDetail(C,viewer,origin,quality){
    float lo=min(y,min(min(n.x,n.y),min(n.z,n.w)));
    float hi=max(y,max(max(n.x,n.y),max(n.z,n.w)));
    float span=hi-lo;
-   float gain=strength*smoothstep(.012,.065,span)*(1.0-smoothstep(.24,.55,span));
-   float detail=clamp((y-dot(n,vec4(.25)))*gain,-.035,.035);
-   float target=clamp(y+detail,lo-.012,hi+.012);
+   float gain=strength*smoothstep(.009,.052,span)*(1.0-smoothstep(.26,.58,span));
+   vec4 wide=vec4(luminosity(texture(colorTexture,uv+3.0*d.xz).rgb),
+                  luminosity(texture(colorTexture,uv-3.0*d.xz).rgb),
+                  luminosity(texture(colorTexture,uv+3.0*d.zy).rgb),
+                  luminosity(texture(colorTexture,uv-3.0*d.zy).rgb));
+   float fine=(y-dot(n,vec4(.25)))*1.20;
+   float local=(y-dot(wide,vec4(.25)))*.65;
+   float detail=clamp((fine+local)*gain,-.065,.065);
+   float target=clamp(y+detail,max(0.0,lo-.018),min(1.0,hi+.018));
    out_FragColor=vec4(clamp(c.rgb+vec3(target-y),0.0,1.0),c.a);
   }`
  });

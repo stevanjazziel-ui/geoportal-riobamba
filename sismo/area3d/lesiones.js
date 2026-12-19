@@ -1,6 +1,31 @@
 /* Illustrative surface lesions and debris, driven by cumulative conditional damage. */
 export function surfaceDamageShader(samples){return `
-vec2 lesionSiteData(float parcel){float index=floor(parcel+.5);return texture(u_sites,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_site_rows)).rg;}
+vec3 lesionSiteData(float parcel){float index=floor(parcel+.5);return texture(u_sites,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_site_rows)).rgb;}
+float damageCDF(float z){
+ float x=abs(z)*.70710678,t=1.0/(1.0+.3275911*x);
+ float e=1.0-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*exp(-x*x);
+ return .5*(1.0+sign(z)*e);
+}
+float inferredState(float drift,vec4 medians){
+ if(drift<=0.0)return 0.0;
+ vec4 ex=log(vec4(drift)/medians)/.6;
+ vec4 c=vec4(damageCDF(ex.x),damageCDF(ex.y),damageCDF(ex.z),damageCDF(ex.w));
+ float state=0.0,maximum=1.0-c.x;
+ for(int i=0;i<4;i++){
+  float p=i==3?c.w:c[i]-c[i+1];
+  if(p>maximum){maximum=p;state=float(i+1);}
+ }
+ return state;
+}
+vec4 inferredDamage(float profile,vec3 site){
+ float y=(site.b*24.0+profile+.5)/u_fallback_rows;
+ float drift=texture(u_fallback_drift,vec2((floor(u_damage_sample)+.5)/${samples}.0,y)).r*site.r;
+ float end=texture(u_fallback_drift,vec2((${samples}.0-.5)/${samples}.0,y)).r*site.r;
+ vec4 medians=texture(u_fallback_limits,vec2((profile+.5)/24.0,.5));
+ float state=inferredState(drift,medians),target=inferredState(end,medians);
+ float progress=state>0.0?clamp(drift/max(end,.000001),0.0,1.0):0.0;
+ return vec4(state/255.0,0.0,progress,target/255.0);
+}
 float crackSegment(vec2 p,vec2 a,vec2 b){vec2 v=b-a;float h=clamp(dot(p-a,v)/max(dot(v,v),0.00001),0.0,1.0);return length(p-a-v*h);}
 float lesionHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
@@ -9,17 +34,18 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  vec3 basePhoto=max(material.diffuse,vec3(0.0));
  float photoY=dot(basePhoto,vec3(.2126,.7152,.0722));
  float mid=sqrt(clamp(photoY,0.0,1.0));
- float tone=mid+.22*mid*(1.0-mid)*(mid-.46);
- float ratio=clamp(tone*tone/max(photoY,.00001),.86,1.09);
- vec3 graded=mix(vec3(photoY),basePhoto,1.045)*ratio;
+ float tone=mid+.28*mid*(1.0-mid)*(mid-.40);
+ float ratio=clamp(tone*tone/max(photoY,.00001),.85,1.14);
+ vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
  float profile=fsInput.attributes.profile,q=fsInput.attributes.floor_q;
  if(profile<0.0||q<0.15)return;
- float damageRow=profile;if(u_spatial>.5&&fsInput.attributes.parcel>=0.0)damageRow=lesionSiteData(fsInput.attributes.parcel).g;
- if(damageRow<0.0)return;
- vec4 data=texture(u_damage,vec2((floor(u_damage_sample)+0.5)/${samples}.0,(damageRow+0.5)/u_damage_rows));
+ float damageRow=profile;vec3 site=vec3(0.0);
+ if(u_spatial>.5&&fsInput.attributes.parcel>=0.0){site=lesionSiteData(fsInput.attributes.parcel);damageRow=site.g;}
+ if(damageRow<0.0&&damageRow>-1.5)return;
+ vec4 data=damageRow<-1.5?inferredDamage(profile,site):texture(u_damage,vec2((floor(u_damage_sample)+0.5)/${samples}.0,(damageRow+0.5)/u_damage_rows));
  float ds=floor(data.r*255.0+0.5),progress=data.b,target=floor(data.a*255.0+0.5);
- if(u_show_damage>0.5){vec3 tint=vec3(.27,.58,.43);if(ds>.5)tint=vec3(.92,.72,.20);if(ds>1.5)tint=vec3(.94,.34,.09);if(ds>2.5)tint=vec3(.72,.08,.055);if(ds>3.5)tint=vec3(.38,.035,.19);material.diffuse=mix(material.diffuse,tint,ds>.5?.23:.035);}
+ if(u_show_damage>0.5&&ds>.5){vec3 tint=vec3(.92,.72,.20);if(ds>1.5)tint=vec3(.94,.34,.09);if(ds>2.5)tint=vec3(.72,.08,.055);if(ds>3.5)tint=vec3(.38,.035,.19);material.diffuse=mix(material.diffuse,tint,.14);}
  if(u_cracks<.5||progress<.005||target<.5)return;
  vec3 p=fsInput.attributes.positionMC;
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));vec3 an=abs(normal);
