@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Riobamba · Escenario sísmico</title>
+  <link rel="stylesheet" href="https://js.arcgis.com/4.34/esri/themes/dark/main.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="temporal/temporal.css">
+</head>
+<body>
+  <header><div class="brand"><span class="mark">R</span><div><strong>RIOBAMBA</strong><span>Laboratorio territorial · Visor 3D</span></div></div><div class="header-right"><span class="pill">ESCENA PÚBLICA</span><a href="https://www.arcgis.com/home/item.html?id=1d170e8adbba4e40896a916f2940be42" target="_blank" rel="noopener">Escena de origen ↗</a></div></header>
+  <main>
+    <aside id="panel">
+      <div class="intro"><span class="eyebrow">GEMELO DIGITAL / 01</span><h1>Escenario<br> sísmico</h1><p>Una base territorial para explorar los resultados de un modelo de sismo.</p></div>
+      <section><h2><span>01</span> Escena municipal</h2><p class="small">Escena de origen · GADM Riobamba</p><div id="layers" class="layers"><p class="muted">Preparando capas…</p></div><div class="button-row"><button id="home" disabled>Vista inicial</button><button id="top" disabled>Vista cenital</button></div><label class="field">Vistas guardadas<select id="slides" disabled><option value="">Seleccionar vista…</option></select></label></section>
+      <section><h2><span>02</span> Tres escenarios hipotéticos</h2>
+        <div id="presets" class="presets" role="group" aria-label="Escenarios de sacudida">Cargando escenarios…</div>
+        <p class="small">Bajo, medio y fuerte son nombres relativos entre estas hipótesis, no categorías oficiales de seguridad.</p>
+        <details class="assumptions"><summary>Fuente y suelo asumidos</summary><p>Fuente ficticia al SO del piloto (−78,75°, −1,78°), hipocentro a 10 km. Ruptura vertical de deslizamiento lateral, rumbo 45°. No representa una falla cartografiada.</p><p>Zonificación geotécnica preliminar: Vs30 estimado por sitio mediante información secundaria. Zonas indeterminadas con referencia de cálculo D250, sin asignación geotécnica. Modelo Boore et al. (2014), sin calibración local ni propagación dinámica.</p></details>
+        <div id="scenario-comparison"></div>
+        <div class="empty-state" id="scenario-summary"><span class="status-dot"></span><strong>Selecciona un escenario</strong><p>Campo de aceleración máxima del suelo; sin daños estimados.</p></div>
+        <p id="import-status" role="status" aria-live="polite"></p>
+        <div id="result-controls" hidden><label class="check"><input type="checkbox" id="result-visible" checked> Mostrar resultado</label><label class="field">Opacidad<input id="opacity" type="range" min="0" max="100" value="65"></label><div class="button-row"><button id="fit-result">Encuadrar</button><button id="clear-result">Retirar</button></div><div id="legend"></div><button class="text-button" id="scenario-download">Descargar resultado seleccionado ↓</button></div>
+        <details class="assumptions"><summary>Importar otro resultado</summary><label class="upload" for="import-file">＋ Cargar resultado GeoJSON<input id="import-file" type="file" accept=".json,.geojson,application/geo+json,application/json"></label><p class="small">PGA en g o intensidad MMI, con fuente y método declarados.</p><button class="text-button" id="template">Descargar estructura de entrada ↓</button></details>
+      </section>
+      <section><h2><span>03</span> Alcance de la comparación</h2><ul class="checklist"><li class="done">Malla municipal en línea</li><li class="done">Tres fuentes hipotéticas parametrizadas</li><li>Validación con registros y suelos locales</li><li>Vulnerabilidad para estimar daños</li></ul><p class="small">La malla representa la ciudad. El cálculo estima la sacudida máxima bajo los supuestos indicados; no deforma edificios ni calcula colapsos.</p></section>
+      <section id="temporal-panel"><h2><span>04</span> Reproducción temporal</h2>
+        <span class="temporal-badge">DEMOSTRACIÓN · REGISTRO EXTERNO</span>
+        <p class="small">Reproduce una sacudida ilustrativa de cámara sobre la escena municipal. La versión web no simula daños por edificio.</p>
+        <label class="check"><input id="motion3d-enabled" type="checkbox" checked> Movimiento 3D ilustrativo</label>
+        <label class="field">Amplificación visual<select id="motion3d-amplification"><option value="0.5">Suave</option><option value="1" selected>Normal</option><option value="2">Marcada</option></select></label>
+        <p id="temporal-source" class="small">Preparando acelerograma de referencia…</p>
+        <p id="temporal-reference" class="small">Sin celda de referencia.</p>
+        <canvas id="temporal-plot" role="img" aria-label="Gráfica de aceleración de referencia en g frente al tiempo en segundos; cursor de reproducción"></canvas>
+        <div class="temporal-values"><output id="temporal-clock">0,00 s</output><strong id="temporal-value">0,0000 g</strong></div>
+        <label class="field">Tiempo del registro de referencia<input id="temporal-time" type="range" min="0" max="1" step="0.02" value="0" disabled></label>
+        <div class="button-row"><button id="temporal-play" disabled>▶ Reproducir</button><button id="temporal-reset" disabled>↺ Reiniciar</button><select id="temporal-speed" aria-label="Velocidad de reproducción temporal" disabled><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+        <label class="check small"><input type="checkbox" id="temporal-follow" checked> Acompañar el mapa con la envolvente</label>
+        <p class="small">La sacudida de cámara permite ver temblar suelo y construcciones en pantalla. Es un efecto amplificado: no mueve vértices ni representa la respuesta estructural de cada edificio. Reiniciar restaura la vista y las capas de consulta.</p>
+        <p id="temporal-status" class="small" role="status" aria-live="polite">Selecciona un escenario.</p>
+        <button id="temporal-download" class="text-button" disabled>Descargar referencia escalada ↓</button>
+        <details class="assumptions"><summary>Procedencia y límites temporales</summary><p>El Centro, California, 1940 · componente N–S. Registro instrumental externo publicado por Vibrationdata con referencia PEER / CIT-SMARTS; el sensor estaba en un edificio, no en campo libre.</p><p>Conservamos su forma y duración y escalamos su pico a la PGA de una celda. Esto no produce un acelerograma validado para Riobamba, no ajusta el espectro ni representa propagación. El movimiento gráfico no representa desplazamientos físicos ni daños calculados.</p><p>Puedes seleccionar una celda del mapa para cambiar la PGA objetivo. Al cambiar escenario o celda, la reproducción se detiene y vuelve al inicio.</p></details>
+      </section>
+      <footer><button id="export">Descargar ficha de sesión ↓</button><p>Riobamba · Escenarios de referencia<br>Escenarios exploratorios · Sin validación local</p></footer>
+    </aside>
+    <div class="workspace"><div class="map-label"><span class="live-dot"></span> ESCENA TERRITORIAL <span>3D</span></div><div id="view" aria-label="Escena tridimensional de Riobamba"></div><div id="map-presets" class="map-presets" role="group" aria-label="Escenarios hipotéticos sobre el mapa"></div><div id="map-model-info" class="map-model-info" role="status"></div><div id="motion3d-badge" hidden>SISMO ILUSTRATIVO · sacudida de cámara amplificada</div><div id="temporal-map-bar" class="temporal-map-bar" hidden><div class="temporal-map-main"><button id="temporal-map-play" disabled>▶ Reproducir</button><input id="temporal-map-time" type="range" aria-label="Tiempo de reproducción sobre el mapa" min="0" max="1" step="0.02" value="0" disabled><output id="temporal-map-readout">0,0 s · 0,000 g</output></div><div class="temporal-map-caption"><span id="temporal-map-mode">Registro externo escalado</span><button id="temporal-map-reset" aria-label="Reiniciar reproducción y restaurar máximos" disabled>↺</button></div></div><div id="loading"><div class="loader"></div><h2>Abriendo el gemelo digital</h2><p id="load-status" role="status">Conectando con ArcGIS…</p><a id="fallback" hidden href="https://www.arcgis.com/apps/sceneviewer/index.html?webscene=1d170e8adbba4e40896a916f2940be42" target="_blank" rel="noopener">Abrir en ArcGIS Scene Viewer ↗</a></div><div class="map-bottom"><span id="scene-status" role="status">Conexión pendiente</span><span>Selecciona una entidad para consultar sus atributos</span></div><div class="notice"><span>i</span><p><strong>Visor en preparación</strong> · Sin cálculo sísmico ni estimación de daños. La malla 3D representa la cobertura del piloto, no la totalidad del cantón.</p></div></div>
+  </main>
+  <script src="validation.js"></script><script src="temporal/core.js"></script><script src="temporal/movimiento3d.js"></script><script src="temporal/reproduccion.js"></script><script src="app.js?v=suelo-espectral-entrega-v1"></script>
+</body>
+</html>
