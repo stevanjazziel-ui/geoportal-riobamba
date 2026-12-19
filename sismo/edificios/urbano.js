@@ -19,14 +19,14 @@ const shader = new THREE.ShaderMaterial({
   vertexShader: `
     attribute vec4 profile;
     attribute vec4 face;
-    attribute vec2 typology;
+    attribute vec4 typology;
     uniform vec2 ground[3];
     uniform sampler2D floorFrame;
     uniform float amp;
     uniform int scenario;
     varying vec4 vFace;
     varying vec2 vPattern;
-    varying vec2 vTypology;
+    varying vec4 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
     void main(){
@@ -47,10 +47,11 @@ const shader = new THREE.ShaderMaterial({
     ${photoShader}
     uniform bool showDamage;
     uniform vec4 limits[24];
+    uniform vec4 lightSteelLimits;
     uniform int display;
     varying vec4 vFace;
     varying vec2 vPattern;
-    varying vec2 vTypology;
+    varying vec4 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
     float hash(vec2 p){return fract(sin(dot(p,vec2(117.13,327.74)))*4537.57);}
@@ -84,6 +85,11 @@ const shader = new THREE.ShaderMaterial({
         float sill=band(uv.y,.285,.325,aa.y)*band(uv.x,.18,.82,aa.x);
         base=mix(base,vec3(.87,.83,.74),sill*.75);
         base*=.89+.11*smoothstep(0.0,.7,vPattern.y);
+        if(vTypology.w>.5&&vPattern.y>=6.0){
+          float seam=max(band(uv.x,.47,.53,aa.x),1.0-band(uv.y,.05,.95,aa.y));
+          vec3 curtain=mix(vec3(.14,.26,.30),vec3(.44,.66,.72),uv.y);
+          base=mix(curtain,vec3(.24,.29,.32),seam*.85);
+        }
       }else{
         vec3 roofA=vec3(.72,.65,.55);
         vec3 roofB=vec3(.65,.35,.24);
@@ -99,9 +105,12 @@ const shader = new THREE.ShaderMaterial({
         vec3 family=vTypology.x<.5?vec3(.71,.43,.30):vTypology.x<1.5?vec3(.60,.70,.74):vec3(.29,.65,.86);
         base=mix(base,family*vFace.x,.79);
       } else if(display==2){
-        base=vTypology.y>.5?mix(base,vec3(.98,.77,.32),.76):mix(base,vec3(.46,.50,.52),.74);
+        vec3 evidence=vec3(.46,.50,.52);
+        if(vTypology.y>.5)evidence=vec3(.98,.77,.32);
+        if(vTypology.z>.5&&vTypology.x>1.5)evidence=vec3(.28,.79,.94);
+        base=mix(base,evidence,.76);
       }
-      vec4 thresholds=limits[(int(vFace.w+.5)-1)*3+int(vTypology.x+.5)];
+      vec4 thresholds=vTypology.z>1.5?lightSteelLimits:limits[(int(vFace.w+.5)-1)*3+int(vTypology.x+.5)];
       if(display==0 && showDamage && vDrift>=thresholds.x){
         vec3 state=vec3(.87,.71,.24);
         if(vDrift>=thresholds.y) state=vec3(.90,.45,.18);
@@ -136,16 +145,17 @@ function addBuildings(scene, buildings,terrain){
   }
   for(const batch of bins.values()){
     const positions=[], profiles=[], faces=[], typologies=[], uv=[], indices=[];
-    function vertex(point,height,input,lighting,wall,shade,floors,base,kind,u=0){
+    function vertex(point,height,input,lighting,wall,shade,floors,base,kind,heightScale,u=0){
       const elevation=height===0?terrainHeight(terrain,point.x,-point.y)-.25:base;
-      positions.push(point.x,height+elevation,-point.y);
+      positions.push(point.x,height*heightScale+elevation,-point.y);
       profiles.push(...input);
       faces.push(lighting,wall,shade,floors);
       typologies.push(...kind);
       uv.push(u,height);
     }
-    for(const [shell, holes, group, low, mid, high, floors,,family,heritage] of batch){
-      const input=[group,low,mid,high],kind=[family,heritage];
+    for(const [shell, holes, group, low, mid, high, floors,,family,heritage,evidence=0,height=floors*3,curtain=0] of batch){
+      const input=[group,low,mid,high],kind=[family,heritage,evidence,curtain];
+      const heightScale=height/(floors*3);
       const outline=pairs(shell), openings=holes.map(pairs), all=[...outline,...openings.flat()];
       const shade=((Math.sin(outline[0].x*.81+outline[0].y*.57)*1031)%1+1)%1;
       const cx=outline.reduce((sum,p)=>sum+p.x,0)/outline.length;
@@ -153,15 +163,15 @@ function addBuildings(scene, buildings,terrain){
       const base=terrainHeight(terrain,cx,cz);
       const start=positions.length/3;
       const triangles=THREE.ShapeUtils.triangulateShape(outline,openings);
-      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base,kind);
+      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base,kind,heightScale);
       for(const [a,b,c] of triangles)indices.push(start+a,start+b,start+c);
       for(const ring of [outline,...openings]){
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length], length=a.distanceTo(b), start=positions.length/3;
           const light=.66+.23*Math.abs((a.y-b.y)/Math.max(length,.01));
           for(let f=0;f<=floors;f++){
-            vertex(a,f*3,input,light,1,shade,floors,base,kind);
-            vertex(b,f*3,input,light,1,shade,floors,base,kind,length);
+            vertex(a,f*3,input,light,1,shade,floors,base,kind,heightScale);
+            vertex(b,f*3,input,light,1,shade,floors,base,kind,heightScale,length);
             if(f){
               const at=start+f*2;
               indices.push(at-2,at-1,at+1,at-2,at+1,at);
@@ -174,7 +184,7 @@ function addBuildings(scene, buildings,terrain){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geo.setAttribute('profile',new THREE.Float32BufferAttribute(profiles,4));
     geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,4));
-    geo.setAttribute('typology',new THREE.Float32BufferAttribute(typologies,2));
+    geo.setAttribute('typology',new THREE.Float32BufferAttribute(typologies,4));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setIndex(indices);
     geo.computeBoundingSphere();geo.boundingSphere.radius+=25;
@@ -183,7 +193,8 @@ function addBuildings(scene, buildings,terrain){
 }
 
 async function asset(file){
-  const response=await fetch('datos/'+file+'.json?v='+(file==='relieve'?'3':'2'));
+  const version={relieve:'3','huellas-tipologias':'3',tipologias:'3'}[file]??'2';
+  const response=await fetch('datos/'+file+'.json?v='+version);
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
@@ -218,6 +229,7 @@ async function loadCase(id){
 async function main(){
   const [data, source, firstCase, context, terrain, types]=await Promise.all([asset('huellas-tipologias'),asset('alturas'),loadCase('medio'),asset('contexto'),asset('relieve'),asset('tipologias')]);
   shader.uniforms.limits.value=types.limits.map(row=>new THREE.Vector4(...row));
+  shader.uniforms.lightSteelLimits={value:new THREE.Vector4(...types.light_steel_limits)};
   const number=new Intl.NumberFormat('es-EC');
   el('basis').textContent=number.format(source.floor_basis[0])+' huellas vinculadas a pisos del catastro · '+number.format(source.floor_basis[1]+source.floor_basis[2])+' con pisos modelados · '+source.floors.filter(n=>n>0).length+' categorías de altura.';
   const view=el('view'), renderer=new THREE.WebGLRenderer({antialias:true});
@@ -256,27 +268,43 @@ async function main(){
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
   addBuildings(scene,data.buildings,terrain);
-  const [steelEast,steelNorth]=types.references[0].xy;
-  const steelY=terrainHeight(terrain,steelEast,-steelNorth);
-  const steelMarker=new THREE.Mesh(new THREE.OctahedronGeometry(5),
-    new THREE.MeshBasicMaterial({color:'#54cff3',depthTest:false}));
-  steelMarker.position.set(steelEast,steelY+34,-steelNorth);
-  steelMarker.renderOrder=10;
-  scene.add(steelMarker);
-  steelMarker.visible=false;
+  const locations=el('evidence-location');
+  const damageLabels=['Bajo el primer umbral','Leve','Moderado','Extenso','Completo'];
+  for(const ref of types.references){
+    locations.add(new Option(ref.name,ref.id));
+  }
+  function showEvidence(){
+    const ref=types.references.find(entry=>entry.id===locations.value);
+    if(!ref)return;
+    const link=el('evidence-source');
+    link.href=ref.source;
+    const levels=ref.scenario_damage;
+    el('evidence-note').textContent=ref.description+(levels?
+      ` Daño simulado al final de cada escenario. Bajo: ${damageLabels[levels.bajo]}. Medio: ${damageLabels[levels.medio]}. Fuerte: ${damageLabels[levels.fuerte]}.`:'');
+  }
+  locations.onchange=showEvidence;
   el('display').onchange=()=>{
     const mode=Number(el('display').value);
     shader.uniforms.display.value=mode;
-    steelMarker.visible=mode===2;
-    el('type-legend').textContent=mode===1?'Hormigón gris claro · acero azul · mampostería terracota. Todas son hipótesis del modelo.':mode===2?'Dorado: huella vinculada a un bien declarado. Marcador azul: referencia metálica en el cruce, sin huella confirmada.':'Los colores de daño indican umbrales de deriva por prototipo.';
+    el('type-legend').textContent=mode===1?'Hormigón gris claro · acero azul · mampostería terracota. Incluye tipologías estimadas.':mode===2?'Dorado: huella vinculada al inventario patrimonial. Celeste: acero documentado y vinculado a la huella.':'Los colores de daño indican umbrales de deriva por prototipo.';
   };
   el('steel-location').onclick=()=>{
+    const ref=types.references.find(entry=>entry.id===locations.value);
+    if(!ref)return;
+    const [east,north]=ref.xy;
+    const y=terrainHeight(terrain,east,-north);
     el('display').value='2';el('display').onchange();
-    camera.position.set(steelEast+110,steelY+100,-steelNorth+150);
-    orbit.target.set(steelEast,steelY+12,-steelNorth);orbit.update();
+    camera.position.set(east+95,y+92,-north+115);
+    orbit.target.set(east,y+12,-north);orbit.update();
   };
-  el('evidence').textContent=types.linked_footprints.toLocaleString('es-EC')+' huellas vinculadas a '+types.linked_records+' de '+types.declared_records+' registros municipales. Acero: un cruce documentado, sin límite predial identificado.';
+  el('evidence').textContent=types.linked_footprints.toLocaleString('es-EC')+' huellas vinculadas a '+types.linked_records+' de '+types.declared_records+' registros municipales. '+types.documented_steel_footprints+' huellas con acero documentado.';
   detail();
+  const requested=new URLSearchParams(window.location.search).get('inmueble');
+  if(types.references.some(ref=>ref.id===requested)){
+    locations.value=requested;
+    el('steel-location').onclick();
+  }
+  showEvidence();
   new ResizeObserver(()=>{
     const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);
     renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
