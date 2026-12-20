@@ -162,27 +162,27 @@ export class PilotDamageOverview {
   ctx.fillStyle='#fff';ctx.fill();
   ctx.lineWidth=5;ctx.strokeStyle='#181719';ctx.stroke();
   this.icon=canvas;
-  this.colors=['#efbd63','#ff843d','#ff5268'].map(value=>C.Color.fromCssColorString(value));
+  this.colors=['#efbd63','#ff843d'].map(value=>C.Color.fromCssColorString(value));
   this.indicators=[];
  }
  setEvents(events){
   this.collection.removeAll();
-  const sectors=new Map(),complete=[];
+  const sectors=new Map();
   for(const [,slight,moderate,partial,full,,,east,north,base,height] of events){
    const key=Math.floor(east/80)+','+Math.floor(north/80);
-   const sector=sectors.get(key)??{east:0,north:0,base:0,count:0,damage:Infinity,extensive:Infinity};
+   const sector=sectors.get(key)??{east:0,north:0,base:0,count:0,damage:Infinity,extensive:Infinity,collapse:Infinity};
    sector.east+=east;sector.north+=north;sector.base=Math.max(sector.base,base+height);
    sector.count++;
    const damage=moderate>=0?moderate:slight;
    if(damage>=0)sector.damage=Math.min(damage,sector.damage);
    if(partial>=0)sector.extensive=Math.min(partial,sector.extensive);
+   if(full>=0)sector.collapse=Math.min(full,sector.collapse);
    sectors.set(key,sector);
-   if(full>=0)complete.push({east,north,base:base+height,damage:full,complete:true});
   }
   const C=this.C;
   const entries=[...sectors.values()].filter(sector=>Number.isFinite(sector.damage)).map(sector=>({
    ...sector,east:sector.east/sector.count,north:sector.north/sector.count
-  })).concat(complete);
+  }));
   this.indicators=entries.map(event=>({
    event,billboard:this.collection.add({
     show:false,image:this.icon,position:new C.Cartesian3(event.east,event.north,event.base+5),
@@ -195,13 +195,12 @@ export class PilotDamageOverview {
  update(time,matrix,showDamage,showCollapse){
   this.collection.modelMatrix=matrix;
   for(const {event,billboard} of this.indicators){
-   const active=time>=event.damage&&(event.complete?showCollapse:showDamage);
+   const active=showDamage&&time>=event.damage&&(!showCollapse||time<event.collapse-.8);
    billboard.show=active;
    if(!active)continue;
    const severe=time>=event.extensive;
-   billboard.color=this.colors[event.complete?2:severe?1:0];
-   const pulse=event.complete?Math.max(0,1-(time-event.damage)/3)*9:0;
-   billboard.width=billboard.height=event.complete?19+pulse:severe?12:7;
+   billboard.color=this.colors[severe?1:0];
+   billboard.width=billboard.height=severe?12:7;
   }
  }
 }
