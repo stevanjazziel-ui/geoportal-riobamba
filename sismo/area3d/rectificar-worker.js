@@ -35,17 +35,41 @@ function rectify(buffer,options,ref){
   return three?[a[k]+offset[0],-a[k+2]+offset[1],a[k+1]+offset[2]]:[a[k],a[k+1],a[k+2]];
  };
  const key=i=>{const k=i*3;return Math.round(original[k]*1000)+'/'+Math.round(original[k+1]*1000)+'/'+Math.round(original[k+2]*1000);};
- for(let i=0;i<count;i++){
-  const k=i*stride,[x,y,z]=current(i);
-  original.set([x,y,z],i*3);
+ // Inspect the surface before moving it. Creases shared with roofs or a
+ // different wall plane are anchors, including at duplicated UV vertices.
+ for(let i=0;i<count;i++)original.set(current(i),i*3);
+ const anchors=new Set(),eligible=new Uint32Array(count);
+ for(let i=0;i<count;i+=3){
+  const p=position(i),b=position(i+1),c=position(i+2);
+  const x=(p[0]+b[0]+c[0])/3,y=(p[1]+b[1]+c[1])/3;
   const col=Math.floor(x-west),row=Math.floor(north-y);
-  if(col<0||row<0||col>=width||row>=height)continue;
-  const edge=grid[row*width+col];if(!edge)continue;
+  const edge=col>=0&&row>=0&&col<width&&row<height?grid[row*width+col]:0;
+  const normal=cross(p,b,c),area=Math.hypot(...normal);
+  const plane=planes[edge-1];
+  const wall=plane&&area>1e-6&&Math.abs(normal[2])<.55*area&&Math.abs(normal[0]*plane[1]+normal[1]*plane[2])>.72*area;
+  for(let j=i;j<i+3;j++){
+   if(wall)eligible[j]=edge;
+   else anchors.add(key(j));
+  }
+ }
+ const vertexPlane=new Map();
+ for(let i=0;i<count;i++){
+  const edge=eligible[i];
+  if(!edge)continue;
+  const vertex=key(i),previous=vertexPlane.get(vertex);
+  if(previous!==undefined&&previous!==edge)anchors.add(vertex);
+  else vertexPlane.set(vertex,edge);
+ }
+ for(let i=0;i<count;i++){
+  const k=i*stride,[x,y,z]=position(i);
+  const vertex=key(i),edge=vertexPlane.get(vertex);
+  if(!edge||anchors.has(vertex))continue;
   const [building,nx,ny,d,correction,strength]=planes[edge-1],base=rows[building-1];
-  const above=z-base[1],distance=nx*x+ny*y-d-correction;
+  const above=z-base[1],distance=nx*x+ny*y-d-correction,roof=base[2];
   if(above<.75||above>base[2]+2.8||Math.abs(distance)>3.1)continue;
   const weight=Math.min(1,(above-.75)/1.1)*Math.min(1,(3.1-Math.abs(distance))/.8);
-  const step=Math.max(-2.1,Math.min(2.1,distance*strength*weight));
+  const roofBlend=Math.max(.18,Math.min(1,(roof-above+.45)/1.3));
+  const step=Math.max(-1.15,Math.min(1.15,distance*strength*weight*roofBlend));
   a[k]-=nx*step;if(three)a[k+2]+=ny*step;else a[k+1]-=ny*step;
   edgeIds[i]=edge;moves[i*2]=nx*step;moves[i*2+1]=ny*step;
  }

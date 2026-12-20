@@ -7,7 +7,7 @@ export function initializeRectification(meta,grid,planes){
 
 function openWorker(){
  if(geometryWorker)return geometryWorker;
- geometryWorker=new Worker(new URL('./rectificar-worker.js?v=1',import.meta.url),{type:'module'});
+ geometryWorker=new Worker(new URL('./rectificar-worker.js?v=uniones2',import.meta.url),{type:'module'});
  geometryWorker.postMessage({type:'init',reference});
  geometryWorker.onmessage=({data})=>{
   const task=pending.get(data.id);if(!task)return;
@@ -22,9 +22,9 @@ function openWorker(){
 
 export async function rectifyMesh(key,buffer,options){
  if(!reference||typeof Worker==='undefined')return buffer;
- cachePromise??=window.caches?.open('riobamba-rectificacion-fachadas-v9').catch(()=>null)??Promise.resolve(null);
+ cachePromise??=window.caches?.open('riobamba-rectificacion-fachadas-uniones-v2').catch(()=>null)??Promise.resolve(null);
  const storage=await cachePromise;
- const resource=new URL('malla-rectificada/'+encodeURIComponent(key)+'?v=9',location.href);
+ const resource=new URL('malla-rectificada/'+encodeURIComponent(key)+'?v=uniones2',location.href);
  try{const saved=await storage?.match(resource);if(saved)return await saved.arrayBuffer();}catch(_){}
  const original=buffer.slice(0);
  try{
