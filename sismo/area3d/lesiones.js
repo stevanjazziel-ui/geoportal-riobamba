@@ -148,3 +148,60 @@ export class CollapseDust {
   }
  }
 }
+
+// Screen-size indicators keep events legible from the full-pilot view.
+// Damage is grouped in 80 m cells. Complete failures keep their own locations.
+export class PilotDamageOverview {
+ constructor(C,scene){
+  this.C=C;
+  this.collection=scene.primitives.add(new C.BillboardCollection({scene}));
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=64;
+  const ctx=canvas.getContext('2d');
+  ctx.beginPath();ctx.arc(32,32,23,0,Math.PI*2);
+  ctx.fillStyle='#fff';ctx.fill();
+  ctx.lineWidth=5;ctx.strokeStyle='#181719';ctx.stroke();
+  this.icon=canvas;
+  this.colors=['#efbd63','#ff843d','#ff5268'].map(value=>C.Color.fromCssColorString(value));
+  this.indicators=[];
+ }
+ setEvents(events){
+  this.collection.removeAll();
+  const sectors=new Map(),complete=[];
+  for(const [,slight,moderate,partial,full,,,east,north,base,height] of events){
+   const key=Math.floor(east/80)+','+Math.floor(north/80);
+   const sector=sectors.get(key)??{east:0,north:0,base:0,count:0,damage:Infinity,extensive:Infinity};
+   sector.east+=east;sector.north+=north;sector.base=Math.max(sector.base,base+height);
+   sector.count++;
+   const damage=moderate>=0?moderate:slight;
+   if(damage>=0)sector.damage=Math.min(damage,sector.damage);
+   if(partial>=0)sector.extensive=Math.min(partial,sector.extensive);
+   sectors.set(key,sector);
+   if(full>=0)complete.push({east,north,base:base+height,damage:full,complete:true});
+  }
+  const C=this.C;
+  const entries=[...sectors.values()].filter(sector=>Number.isFinite(sector.damage)).map(sector=>({
+   ...sector,east:sector.east/sector.count,north:sector.north/sector.count
+  })).concat(complete);
+  this.indicators=entries.map(event=>({
+   event,billboard:this.collection.add({
+    show:false,image:this.icon,position:new C.Cartesian3(event.east,event.north,event.base+5),
+    disableDepthTestDistance:Number.POSITIVE_INFINITY,
+    translucencyByDistance:new C.NearFarScalar(280,0,1050,1),
+    distanceDisplayCondition:new C.DistanceDisplayCondition(280,7000)
+   })
+  }));
+ }
+ update(time,matrix,showDamage,showCollapse){
+  this.collection.modelMatrix=matrix;
+  for(const {event,billboard} of this.indicators){
+   const active=time>=event.damage&&(event.complete?showCollapse:showDamage);
+   billboard.show=active;
+   if(!active)continue;
+   const severe=time>=event.extensive;
+   billboard.color=this.colors[event.complete?2:severe?1:0];
+   const pulse=event.complete?Math.max(0,1-(time-event.damage)/3)*9:0;
+   billboard.width=billboard.height=event.complete?19+pulse:severe?12:7;
+  }
+ }
+}
