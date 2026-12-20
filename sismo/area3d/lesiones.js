@@ -39,7 +39,11 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
  float raw=round(fsInput.attributes.profile),profile=destructionProfile(raw),q=fsInput.attributes.floor_q;
- if(raw>=32.0&&raw<pieceMarker){float index=floor(raw/32.0);float active=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;if(active>.5)discard;}
+ if(raw>=32.0&&raw<pieceMarker){
+  float index=floor(raw/32.0);
+  float replacementVisible=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;
+  if(replacementVisible>.5)discard;
+ }
  float parcel=fsInput.attributes.parcel;
  if(parcel>=0.0&&q>.15&&texture(u_panorama_mask,destructionSiteUV(parcel)).r>.5)discard;
  if(raw>=pieceMarker){

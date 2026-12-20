@@ -2,7 +2,7 @@ import {dataResponse} from '../datos-web.js?v=sectores2';
 import {photoFilter,photographicDetail,restoredTexture} from './acabado.js?v=8';
 import {initializeRectification,rectifyMesh} from './rectificar.js?v=1';
 import {PIECE_MARKER,failureShader} from './destruccion-shader.js?v=1';
-import {surfaceDamageShader,IllustrativeDebris,CollapseDust,PilotDamageOverview} from './lesiones.js?v=panorama-fotografico1';
+import {surfaceDamageShader,IllustrativeDebris,CollapseDust,PilotDamageOverview} from './lesiones.js?v=panorama-fotografico2';
 import {PanoramaCollapse} from './derrumbe-panorama.js?v=fotografias1';
 const C=window.Cesium,$=id=>document.getElementById(id),cache=new Map(),nodes=new Map();
 const repairedMesh=true,meshSuffix='-repaired',repairRevision='fachadas-textura-v4';
