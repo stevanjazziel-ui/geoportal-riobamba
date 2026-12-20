@@ -38,8 +38,20 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  float ratio=clamp(tone*tone/max(photoY,.00001),.85,1.14);
  vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
- float raw=floor(fsInput.attributes.profile+.5),profile=raw>=32.0?mod(raw,32.0):raw,q=fsInput.attributes.floor_q;
- if(raw>=32.0){float index=floor(raw/32.0);float active=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;if(active>.5)discard;}
+ float raw=round(fsInput.attributes.profile),profile=destructionProfile(raw),q=fsInput.attributes.floor_q;
+ if(raw>=32.0&&raw<pieceMarker){float index=floor(raw/32.0);float active=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;if(active>.5)discard;}
+ float parcel=fsInput.attributes.parcel;
+ if(raw>=pieceMarker){
+  float id=destructionPiece(raw);vec4 piece=pieceData(id);float start=fragmentStart(id,parcel,mod(profile,3.0),piece);
+  if(piece.w<0.0){
+   if(start<0.0||u_collapse_time<start)discard;
+   material.diffuse*=.83+pieceRandom(id,4.0)*.17;return;
+  }
+  if(start>=0.0&&u_collapse_time>=start){
+   float dust=clamp((u_collapse_time-start)*.16,0.0,.5);
+   material.diffuse=mix(material.diffuse,vec3(.42,.36,.28),dust);
+  }
+ }
  if(profile<0.0||q<0.15)return;
  float damageRow=profile;vec3 site=vec3(0.0);
  if(u_spatial>.5&&fsInput.attributes.parcel>=0.0){site=lesionSiteData(fsInput.attributes.parcel);damageRow=site.g;}
@@ -47,12 +59,23 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  vec4 data=damageRow<-1.5?inferredDamage(profile,site):texture(u_damage,vec2((floor(u_damage_sample)+0.5)/${samples}.0,(damageRow+0.5)/u_damage_rows));
  float ds=floor(data.r*255.0+0.5),progress=data.b,target=floor(data.a*255.0+0.5);
  if(u_show_damage>0.5&&ds>.5){vec3 tint=vec3(.92,.72,.20);if(ds>1.5)tint=vec3(.94,.34,.09);if(ds>2.5)tint=vec3(.72,.08,.055);if(ds>3.5)tint=vec3(.38,.035,.19);material.diffuse=mix(material.diffuse,tint,.14);}
- if(u_cracks<.5||progress<.005||target<.5)return;
  vec3 p=fsInput.attributes.positionMC;
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));vec3 an=abs(normal);
  vec2 surface=an.z>.65?p.xy:(an.x>an.y?p.yz:p.xz);
+ if(raw<pieceMarker&&u_collapse_enabled>.5&&parcel>=0.0&&an.z<.65){
+  vec4 event=failureData(parcel);
+  float partial=event.y<0.0?0.0:smoothstep(0.0,2.3,u_collapse_time-event.y);
+  float complete=event.z<0.0?0.0:smoothstep(0.0,2.8,u_collapse_time-event.z);
+  float family=mod(profile,3.0);
+  vec2 cell=floor(surface/vec2(1.65,1.40)),within=fract(surface/vec2(1.65,1.40));
+  float seed=lesionHash(cell+vec2(parcel*.13,parcel*.27));
+  float threshold=partial*(family<.5?.38:family<1.5?.24:.18)+complete*.38;
+  if(seed<threshold&&min(min(within.x,within.y),min(1.0-within.x,1.0-within.y))>.08)discard;
+  material.diffuse=mix(material.diffuse,vec3(.54,.48,.42),partial*.12+complete*.22);
+ }
+ if(u_cracks<.5||progress<.005||target<.5)return;
  vec2 cellSize=vec2(4.7,3.2);vec2 cell=floor(surface/cellSize);vec2 local=(fract(surface/cellSize)-.5)*cellSize;
- float parcel=floor(fsInput.attributes.parcel+.5);float seed=lesionHash(cell+vec2(parcel*.137,parcel*.073));
+ float seed=lesionHash(cell+vec2(parcel*.137,parcel*.073));
  float seed2=lesionHash(cell.yx+vec2(parcel*.091+4.2,1.7));float activation=clamp((progress-seed*.52)*2.1,0.0,1.0);
  if(activation<.001)return;
  float signX=seed>.5?1.0:-1.0;vec2 dir=normalize(vec2(signX*(.6+seed2),.85));vec2 side=vec2(-dir.y,dir.x);vec2 center=vec2((seed2-.5)*.9,(seed-.5)*.4);
