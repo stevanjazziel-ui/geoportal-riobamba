@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../piloto3d/vendor/OrbitControls.js';
 import {imageryUniforms,photoShader,terrainHeight,createTerrain,loadImagery} from './relieve.js?v=1';
+import {createDebris} from './escombros.js?v=1';
 
 const el = id => document.getElementById(id);
 const status = el('status');
-const controlsEnabled = ready => ['play','reset','time'].forEach(id => el(id).disabled = !ready);
+const controlsEnabled = ready => ['play','reset','time','locate-collapse'].forEach(id => el(id).disabled = !ready);
 const frameData = new Float32Array(9*72*4);
 const floorFrame = new THREE.DataTexture(frameData,9,72,THREE.RGBAFormat,THREE.FloatType);
+const failureWidth=512;
 floorFrame.needsUpdate=true;
 const shader = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
@@ -14,21 +16,31 @@ const shader = new THREE.ShaderMaterial({
     ...imageryUniforms,
     ground: {value: Array.from({length:3},()=>new THREE.Vector2())},
     floorFrame:{value:floorFrame}, limits:{value:Array.from({length:24},()=>new THREE.Vector4())},
-    scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}, display: {value: 0}
+    scenario: {value: 1}, amp: {value: 25}, showDamage: {value: true}, display: {value: 0},
+    failures:{value:null}, failureRows:{value:1}, elapsed:{value:0}, showCollapse:{value:true}
   },
   vertexShader: `
     attribute vec4 profile;
     attribute vec4 face;
     attribute vec4 typology;
+    attribute vec2 buildingSite;
     uniform vec2 ground[3];
     uniform sampler2D floorFrame;
     uniform float amp;
     uniform int scenario;
+    uniform sampler2D failures;
+    uniform float failureRows;
+    uniform float elapsed;
+    uniform bool showCollapse;
     varying vec4 vFace;
     varying vec2 vPattern;
     varying vec4 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
+    varying vec3 vFailure;
+    float phase(float start,float duration){
+      return start<0.0?0.0:smoothstep(0.0,duration,elapsed-start);
+    }
     void main(){
       int group=int(profile.x+.5);
       float pga=scenario==0?profile.y:scenario==1?profile.z:profile.w;
@@ -36,6 +48,23 @@ const shader = new THREE.ShaderMaterial({
       vec4 response=texture2D(floorFrame,vec2((uv.y/3.0+.5)/9.0,row/72.0));
       vec2 relative=response.xy;
       vec3 moved=position+vec3((ground[group].x+relative.x)*pga*amp,0.0,-(ground[group].y+relative.y)*pga*amp);
+      vFailure=vec3(0.0);
+      if(showCollapse){
+        float id=buildingSite.y;
+        vec4 event=texture2D(failures,vec2((mod(id,512.0)+.5)/512.0,(floor(id/512.0)+.5)/failureRows));
+        float masonry=1.0-step(.5,typology.x), steel=step(1.5,typology.x);
+        float partial=phase(event.y,2.3+steel*.65), full=phase(event.z,2.8+steel);
+        float above=uv.y*buildingSite.x;
+        // The selected story compresses while the stories above move together.
+        float story=clamp((uv.y-event.w+3.0)/3.0,0.0,1.0)*3.0*buildingSite.x;
+        float crush=partial*(masonry*above*.24+(1.0-steel)*story*.57+steel*above*.12);
+        float loss=mix(crush,above*(.86+.05*masonry-.09*steel),full);
+        float angle=face.z*6.2831853;
+        vec2 direction=vec2(cos(angle),sin(angle));
+        moved.y-=min(above*.94,loss);
+        moved.xz+=direction*above*(partial*(.05+.15*steel)+full*.18);
+        vFailure=vec3(phase(event.x,1.5),partial,full);
+      }
       vFace=face;
       vTypology=typology;
       vPattern=uv;
@@ -54,6 +83,7 @@ const shader = new THREE.ShaderMaterial({
     varying vec4 vTypology;
     varying float vDrift;
     varying vec2 vWorld;
+    varying vec3 vFailure;
     float hash(vec2 p){return fract(sin(dot(p,vec2(117.13,327.74)))*4537.57);}
     float band(float x,float start,float end,float aa){
       return smoothstep(start-aa,start+aa,x)*(1.0-smoothstep(end-aa,end+aa,x));
@@ -111,6 +141,20 @@ const shader = new THREE.ShaderMaterial({
         base=mix(base,evidence,.76);
       }
       vec4 thresholds=vTypology.z>1.5?lightSteelLimits:limits[(int(vFace.w+.5)-1)*3+int(vTypology.x+.5)];
+      if(display==0 && max(vFailure.x,max(vFailure.y,vFailure.z))>0.0){
+        float masonry=1.0-step(.5,vTypology.x);
+        vec2 surface=vFace.y>.5?vPattern:vWorld;
+        vec2 cell=surface / vec2(1.1+masonry*.3,.83);
+        float fragment=hash(floor(cell)+vFace.z);
+        if(vFace.y>.5 && vPattern.y>.45){
+          float gap=vFailure.y*(.17+.17*masonry)+vFailure.z*.48;
+          vec2 edge=min(fract(cell),1.0-fract(cell));
+          if(fragment<gap&&min(edge.x,edge.y)>.07)discard;
+        }
+        float exposed=smoothstep(.64,.82,fragment)*vFailure.x + vFailure.z*.65;
+        vec3 rubble=vTypology.x<.5?vec3(.48,.32,.24):vTypology.x<1.5?vec3(.43,.40,.35):vec3(.36,.38,.39);
+        base=mix(base,rubble,clamp(exposed,0.0,.88));
+      }
       if(display==0 && showDamage && vDrift>=thresholds.x){
         vec3 state=vec3(.87,.71,.24);
         if(vDrift>=thresholds.y) state=vec3(.90,.45,.18);
@@ -137,23 +181,24 @@ function pairs(flat){
 
 function addBuildings(scene, buildings,terrain){
   const bins=new Map();
-  for(const building of buildings){
+  for(const [id,building] of buildings.entries()){
     const [shell]=building;
     const key=Math.floor(shell[0]/350)+','+Math.floor(shell[1]/350);
     if(!bins.has(key))bins.set(key,[]);
-    bins.get(key).push(building);
+    bins.get(key).push([id,building]);
   }
   for(const batch of bins.values()){
-    const positions=[], profiles=[], faces=[], typologies=[], uv=[], indices=[];
-    function vertex(point,height,input,lighting,wall,shade,floors,base,kind,heightScale,u=0){
+    const positions=[], profiles=[], faces=[], typologies=[], sites=[], uv=[], indices=[];
+    function vertex(point,height,input,lighting,wall,shade,floors,base,kind,site,u=0){
       const elevation=height===0?terrainHeight(terrain,point.x,-point.y)-.25:base;
-      positions.push(point.x,height*heightScale+elevation,-point.y);
+      positions.push(point.x,height*site[0]+elevation,-point.y);
       profiles.push(...input);
       faces.push(lighting,wall,shade,floors);
       typologies.push(...kind);
+      sites.push(...site);
       uv.push(u,height);
     }
-    for(const [shell, holes, group, low, mid, high, floors,,family,heritage,evidence=0,height=floors*3,curtain=0] of batch){
+    for(const [id,[shell, holes, group, low, mid, high, floors,,family,heritage,evidence=0,height=floors*3,curtain=0]] of batch){
       const input=[group,low,mid,high],kind=[family,heritage,evidence,curtain];
       const heightScale=height/(floors*3);
       const outline=pairs(shell), openings=holes.map(pairs), all=[...outline,...openings.flat()];
@@ -161,17 +206,18 @@ function addBuildings(scene, buildings,terrain){
       const cx=outline.reduce((sum,p)=>sum+p.x,0)/outline.length;
       const cz=-outline.reduce((sum,p)=>sum+p.y,0)/outline.length;
       const base=terrainHeight(terrain,cx,cz);
+      const site=[heightScale,id];
       const start=positions.length/3;
       const triangles=THREE.ShapeUtils.triangulateShape(outline,openings);
-      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base,kind,heightScale);
+      for(const p of all)vertex(p,floors*3,input,1.06,0,shade,floors,base,kind,site);
       for(const [a,b,c] of triangles)indices.push(start+a,start+b,start+c);
       for(const ring of [outline,...openings]){
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length], length=a.distanceTo(b), start=positions.length/3;
           const light=.66+.23*Math.abs((a.y-b.y)/Math.max(length,.01));
           for(let f=0;f<=floors;f++){
-            vertex(a,f*3,input,light,1,shade,floors,base,kind,heightScale);
-            vertex(b,f*3,input,light,1,shade,floors,base,kind,heightScale,length);
+            vertex(a,f*3,input,light,1,shade,floors,base,kind,site);
+            vertex(b,f*3,input,light,1,shade,floors,base,kind,site,length);
             if(f){
               const at=start+f*2;
               indices.push(at-2,at-1,at+1,at-2,at+1,at);
@@ -185,9 +231,10 @@ function addBuildings(scene, buildings,terrain){
     geo.setAttribute('profile',new THREE.Float32BufferAttribute(profiles,4));
     geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,4));
     geo.setAttribute('typology',new THREE.Float32BufferAttribute(typologies,4));
+    geo.setAttribute('buildingSite',new THREE.Float32BufferAttribute(sites,2));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setIndex(indices);
-    geo.computeBoundingSphere();geo.boundingSphere.radius+=25;
+    geo.computeBoundingSphere();geo.boundingSphere.radius+=50;
     scene.add(new THREE.Mesh(geo,shader));
   }
 }
@@ -221,13 +268,20 @@ function addRoads(scene, roads,terrain){
 }
 
 async function loadCase(id){
-  const [record, response]=await Promise.all([asset(id),fetch('datos/'+id+'-tipos.bin?v=1')]);
-  if(!response.ok)throw Error('Faltan las respuestas por pisos del escenario '+id);
-  return {...record, bank:new Float32Array(await response.arrayBuffer())};
+  const [record, response, failures]=await Promise.all([
+    asset(id),fetch('datos/'+id+'-tipos.bin?v=1'),fetch('datos/'+id+'-fallas.bin?v=1')
+  ]);
+  if(!response.ok||!failures.ok)throw Error('Faltan datos del escenario '+id);
+  const [bank,events]=await Promise.all([response.arrayBuffer(),failures.arrayBuffer()]);
+  return {...record,bank:new Float32Array(bank),failures:new Float32Array(events)};
 }
 
 async function main(){
-  const [data, source, firstCase, context, terrain, types]=await Promise.all([asset('huellas-tipologias'),asset('alturas'),loadCase('medio'),asset('contexto'),asset('relieve'),asset('tipologias')]);
+  const startCase=new URLSearchParams(location.search).get('destruccion')==='fuerte'?'fuerte':'medio';
+  const [data, source, firstCase, context, terrain, types, destruction]=await Promise.all([
+    asset('huellas-tipologias'),asset('alturas'),loadCase(startCase),asset('contexto'),
+    asset('relieve'),asset('tipologias'),asset('destruccion')
+  ]);
   shader.uniforms.limits.value=types.limits.map(row=>new THREE.Vector4(...row));
   shader.uniforms.lightSteelLimits={value:new THREE.Vector4(...types.light_steel_limits)};
   const number=new Intl.NumberFormat('es-EC');
@@ -268,6 +322,7 @@ async function main(){
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
   addBuildings(scene,data.buildings,terrain);
+  const renderDebris=createDebris(scene,(x,z)=>terrainHeight(terrain,x,z));
   const locations=el('evidence-location');
   const damageLabels=['Bajo el primer umbral','Leve','Moderado','Extenso','Completo'];
   for(const ref of types.references){
@@ -311,9 +366,27 @@ async function main(){
   }).observe(view);
   el('overview').onclick=overview;el('detail').onclick=detail;
   let active=firstCase,t=0,duration=0,playing=false,last=0,pending=0;
-  const cache=new Map([['medio',firstCase]]);
+  const cache=new Map([[startCase,firstCase]]);
   const ids=['bajo','medio','fuerte'];
   const count=source.count.toLocaleString('es-EC');
+  const failureRows=Math.ceil(data.buildings.length/failureWidth);
+  const failureTexture=new THREE.DataTexture(new Float32Array(failureWidth*failureRows*4),failureWidth,failureRows,THREE.RGBAFormat,THREE.FloatType);
+  shader.uniforms.failures.value=failureTexture;
+  shader.uniforms.failureRows.value=failureRows;
+  let collapseLocations=[],debrisCells=new Map(),lastLocated=-1,currentCase=startCase,lastDebrisDisplay='';
+  const debrisCellSize=250;
+  const lastDebrisCamera=new THREE.Vector3(Infinity,Infinity,Infinity);
+  function updateDebris(){
+    const display=el('display').value;
+    const nearby=[];
+    const col=Math.floor(camera.position.x/debrisCellSize),row=Math.floor(-camera.position.z/debrisCellSize);
+    for(let y=row-1;y<=row+1;y++)for(let x=col-1;x<=col+1;x++){
+      nearby.push(...(debrisCells.get(x+','+y)??[]));
+    }
+    renderDebris(nearby,t,camera.position,el('collapse').checked&&display==='0');
+    lastDebrisDisplay=display;
+    lastDebrisCamera.copy(camera.position);
+  }
   function show(){
     const i=Math.min(active.histories[0].length-2,Math.floor(t/active.dt)),f=t/active.dt-i;
     for(const [g,series] of active.histories.entries()){
@@ -332,12 +405,34 @@ async function main(){
       }
     }
     floorFrame.needsUpdate=true;
+    shader.uniforms.elapsed.value=t;
+    updateDebris();
     el('clock').textContent=t.toFixed(2)+' / '+duration.toFixed(2)+' s';
     el('time').value=t;
     el('play').textContent=playing?'Ⅱ Pausar':'▶ Ver sismo';
   }
   function setCase(id,record){
+    if(record.failures.length!==data.buildings.length*4||destruction.buildings!==data.buildings.length)throw Error('La secuencia de fallas no coincide con las huellas urbanas.');
     active=record;t=0;playing=false;duration=(active.histories[0].length-1)*active.dt;
+    currentCase=id;lastLocated=-1;
+    failureTexture.image.data.set(record.failures);
+    failureTexture.needsUpdate=true;
+    collapseLocations=[];
+    debrisCells=new Map();
+    for(let i=0;i<data.buildings.length;i++){
+      const offset=i*4,moderate=record.failures[offset];
+      if(moderate<0)continue;
+      const b=data.buildings[i],shell=b[0];
+      let east=0,north=0;
+      for(let k=0;k<shell.length;k+=2){east+=shell[k];north+=shell[k+1];}
+      east*=2/shell.length;north*=2/shell.length;
+      const event={id:i,east,north,base:terrainHeight(terrain,east,-north),height:b[11]??b[6]*3,
+        family:b[8],moderate,partial:record.failures[offset+1],full:record.failures[offset+2]};
+      const key=Math.floor(east/debrisCellSize)+','+Math.floor(north/debrisCellSize);
+      if(!debrisCells.has(key))debrisCells.set(key,[]);
+      debrisCells.get(key).push(event);
+      if(event.full>=0)collapseLocations.push(event);
+    }
     shader.uniforms.scenario.value=ids.indexOf(id);
     el('time').max=duration;
     document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===id)));
@@ -345,9 +440,28 @@ async function main(){
     const totals=types.final_counts_by_family[id];
     const names=['Mampostería','Hormigón','Acero'];
     el('damage-totals').textContent='Huellas sobre el primer umbral al finalizar · '+totals.map((values,i)=>names[i]+' '+number.format(values.slice(1).reduce((a,b)=>a+b,0))).join(' · ')+'.';
+    const failures=destruction.counts_by_family[id];
+    const collapsed=failures.reduce((sum,f)=>sum+f[2],0);
+    el('collapse-totals').textContent=number.format(collapsed)+' derrumbes completos ilustrativos en este escenario.';
     controlsEnabled(true);show();
   }
-  setCase('medio',firstCase);
+  setCase(startCase,firstCase);
+  function locateCollapse(){
+    if(!collapseLocations.length){
+      status.textContent='El escenario '+currentCase+' no contiene derrumbes completos en esta muestra.';
+      return;
+    }
+    lastLocated=(lastLocated+1)%collapseLocations.length;
+    const {east,north,base,height,full}=collapseLocations[lastLocated];
+    const range=Math.max(42,height*2.1);
+    camera.position.set(east+range,base+range*.65,-north+range);
+    orbit.target.set(east,base+height*.28,-north);orbit.update();
+    el('display').value='0';el('display').onchange();
+    el('collapse').checked=true;shader.uniforms.showCollapse.value=true;
+    t=Math.max(0,full-2.3);last=performance.now();playing=true;show();
+  }
+  el('locate-collapse').onclick=locateCollapse;
+  if(startCase==='fuerte')locateCollapse();
   document.querySelectorAll('[data-case]').forEach(button=>button.onclick=async()=>{
     const request=++pending,id=button.dataset.case;
     playing=false;controlsEnabled(false);status.textContent='Cargando escenario…';
@@ -358,6 +472,10 @@ async function main(){
   });
   el('amp').onchange=()=>shader.uniforms.amp.value=Number(el('amp').value);
   el('damage').onchange=()=>shader.uniforms.showDamage.value=el('damage').checked;
+  el('collapse').onchange=()=>{
+    shader.uniforms.showCollapse.value=el('collapse').checked;
+    updateDebris();
+  };
   el('time').oninput=()=>{playing=false;t=Number(el('time').value);show();};
   el('reset').onclick=()=>{playing=false;t=0;show();};
   el('play').onclick=()=>{
@@ -375,6 +493,7 @@ async function main(){
     }
     last=now;
     camera.position.y=Math.max(camera.position.y,terrainHeight(terrain,camera.position.x,camera.position.z)+8);
+    if(lastDebrisCamera.distanceToSquared(camera.position)>4||lastDebrisDisplay!==el('display').value)updateDebris();
     renderer.render(scene,camera);
   });
 }
