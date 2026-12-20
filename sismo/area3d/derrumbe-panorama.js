@@ -6,33 +6,36 @@ const displacement=`
  void vertexMain(VertexInput vsInput,inout czm_modelVertexOutput vsOutput){
   vec3 p=vsInput.attributes.positionMC,pivot=vsInput.attributes.pivot;
   float piece=vsInput.attributes.piece;
-  float emphasis=smoothstep(-.55,1.0,u_age);
-  float zoom=mix(1.0,u_scale,emphasis),spread=sqrt(zoom);
+  float emphasis=smoothstep(-.8,.55,u_age);
+  float zoom=mix(1.0,u_scale,emphasis);
+  float spread=mix(1.0,u_spread,emphasis);
   v_rubble=step(2.5,piece);
   v_visible=1.0;
   if(v_rubble<.5){
-   float age=max(0.0,u_age-(2.0-piece)*.25);
-   float fall=clamp(age/(2.65+.7*step(1.5,u_family)),0.0,1.0);
-   fall*=fall;
+   float age=max(0.0,u_age-(2.0-piece)*.37);
+   float fall=clamp(age/(3.10+.65*step(1.5,u_family)),0.0,1.0);
+   fall=fall*fall;
    vec3 center=pivot*vec3(spread,spread,zoom);
    vec3 rel=(p-pivot)*vec3(spread,spread,zoom);
    float angle=fall*(.25+piece*.53+.30*step(1.5,u_family));
    rel=twist(rel,normalize(vec3(.85,.52,.12)),angle);
    center.z=mix(center.z,(.23+piece*.23)*spread,fall);
-   center.xy+=vec2(.82,-.56)*fall*(piece+1.0)*spread*1.55;
+   center.xy+=vec2(.82,-.56)*fall*(piece+1.0)*(spread*1.9+zoom*.42);
    vsOutput.positionMC=center+rel;
    vsOutput.positionMC.z=max(.035,vsOutput.positionMC.z);
   }else{
-   float elapsed=u_age-.12*mod(piece,5.0);
+   float elapsed=u_age-.18*mod(piece,5.0);
    v_visible=step(0.0,elapsed)*u_debris;
    float angle=piece*2.39996;
    vec2 direction=vec2(cos(angle),sin(angle));
-   float age=max(0.0,elapsed),velocity=(2.3+mod(piece,4.0)*.85)*spread;
+   float age=max(0.0,elapsed),velocity=(3.6+mod(piece,4.0)*1.1)*spread;
    float flight=sqrt(max(.1,2.0*pivot.z/9.81));
    vec3 center=pivot*vec3(spread,spread,zoom);
-   vec3 rel=(p-pivot)*zoom*1.23;
-   center.xy+=direction*min(age,flight+.55)*velocity;
-   center.z=max(zoom*.34,center.z-4.905*age*age*zoom);
+   float rubbleSize=max(3.2,spread*1.7);
+   vec3 rel=(p-pivot)*rubbleSize;
+   center.xy+=direction*min(age,flight+.9)*velocity;
+   float groundRest=rubbleSize*(.30+.1*mod(piece,3.0));
+   center.z=max(groundRest,center.z-4.905*age*age*zoom);
    rel=twist(rel,normalize(vec3(-direction.y,direction.x,.29)),min(age,flight+.4)*2.1);
    vsOutput.positionMC=center+rel;
    vsOutput.positionMC.z=max(.045,vsOutput.positionMC.z);
@@ -73,6 +76,7 @@ export class PanoramaCollapse {
    uniforms:{
     u_age:{type:C.UniformType.FLOAT,value:-1},
     u_scale:{type:C.UniformType.FLOAT,value:1},
+    u_spread:{type:C.UniformType.FLOAT,value:1},
     u_family:{type:C.UniformType.FLOAT,value:0},
     u_debris:{type:C.UniformType.FLOAT,value:1}
    },
@@ -96,9 +100,15 @@ export class PanoramaCollapse {
    return entry?.failed||entry?.model?.ready;
   });
  }
+ inProgress(time){
+  return this.sites.some(([id,,,,full])=>{
+   const age=time-full;
+   return age>=-.85&&age<4.45&&this.models.get(id)?.model?.show;
+  });
+ }
  update(time,matrix,enabled,showDebris,wholePilot){
   const C=this.C,covered=[];
-  for(const [id,,,,full,,family,east,north,base] of this.sites){
+  for(const [id,,,,full,,family,east,north,base,height] of this.sites){
    const entry=this.models.get(id);
    if(!entry?.model)continue;
    const {model,shader}=entry;
@@ -106,12 +116,17 @@ export class PanoramaCollapse {
    C.Matrix4.multiplyByPoint(matrix,this.position,this.position);
    const distance=C.Cartesian3.distance(this.viewer.camera.positionWC,this.position);
    const age=time-full;
-   model.show=enabled&&wholePilot&&model.ready&&age>=-.55&&distance>900&&distance<7500;
+   model.show=enabled&&wholePilot&&model.ready&&age>=-.8&&distance>900&&distance<7500;
    if(!model.show)continue;
    covered.push(id);
    model.modelMatrix=C.Matrix4.multiplyByTranslation(matrix,new C.Cartesian3(east,north,base),new C.Matrix4());
    shader.setUniform('u_age',age);
-   shader.setUniform('u_scale',Math.min(4.5,Math.max(1.4,distance/1000)));
+   // Use CSS pixels so a high-DPI screen does not make the animation appear smaller.
+   const fovy=this.viewer.camera.frustum.fovy??.76;
+   const metresPerPixel=2*distance*Math.tan(fovy*.5)/Math.max(this.viewer.scene.canvas.clientHeight,1);
+   const vertical=Math.min(14,Math.max(2,38*metresPerPixel/(Math.max(height,3)*.64)));
+   shader.setUniform('u_scale',vertical);
+   shader.setUniform('u_spread',Math.min(4.5,Math.max(1.65,Math.sqrt(vertical)*1.18)));
    shader.setUniform('u_family',family);
    shader.setUniform('u_debris',showDebris?1:0);
   }
