@@ -12,6 +12,8 @@ let demoBuilding=null,demoStart=4;
 const baseResponses=new Map(),failureCache=new WeakMap();
 const failureNow=new Map();
 const dustSprites=[],debrisPieces=[];
+let rebuiltManifest=null;
+const rebuiltEdges=new Set();
 const auxiliaryIds=new Set(),auxiliaryCases=new Map();
 let types, alternate=null, alternateProfile=null, revision=0;
 const bankCache=new Map();
@@ -252,9 +254,9 @@ function exportState(){if(!data)return;const item=buildings.get(selectedId),r=cu
 
 async function loadOriginalMesh(){
  const r=await fetch('datos/malla.json?v=foto7');if(!r.ok)throw Error('Falta la malla original preparada');originalMesh=await r.json();
- const [auxiliaryMeta,auxiliaryGrid,urbanTypes,edge,planes,fringe]=await Promise.all([
+ const [auxiliaryMeta,auxiliaryGrid,urbanTypes,edge,planes,fringe,patches]=await Promise.all([
   fetch('../area3d/datos/huellas-piloto-v3.json?v=2'),fetch('../area3d/datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3'),
-  fetch('../area3d/datos/fachadas-rectificadas.grid.gz?v=1'),fetch('../area3d/datos/fachadas-rectificadas.json?v=1'),fetch('../area3d/datos/huellas-borde.grid.gz?v=1')
+  fetch('../area3d/datos/fachadas-rectificadas.grid.gz?v=1'),fetch('../area3d/datos/fachadas-rectificadas.json?v=1'),fetch('../area3d/datos/huellas-borde.grid.gz?v=1'),fetch('../area3d/datos/frentes-piloto/manifest.json?v=1')
  ]);
  structuralLimits=(await urbanTypes.json()).limits;
  if(auxiliaryMeta.ok&&auxiliaryGrid.ok){
@@ -270,11 +272,18 @@ async function loadOriginalMesh(){
   initializeRectification(auxiliary,auxiliary.edgeGrid,auxiliary.planes);
  }
  const loader=new THREE.TextureLoader(),textures=new Map();
+ if(patches.ok&&auxiliary){
+  rebuiltManifest=await patches.json();
+  await loadRebuiltWalls(loader);
+ }
  await Promise.all(originalMesh.textures.map(async t=>{if(textures.has(t.file))return;const image=await loader.loadAsync('datos/'+t.file.replace('fotos/','fotos-restauradas/')+'?v=foto8');image.flipY=false;image.colorSpace=THREE.SRGBColorSpace;image.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());textures.set(t.file,image);}));
  async function loadGeometry(g){
   const r=await fetch('datos/'+g.file+'?v=foto7');if(!r.ok)throw Error('No se pudo cargar '+g.file);
   const offset=auxiliary?[originalMesh.origin_utm_m[0]-auxiliary.origin_utm_m[0],originalMesh.origin_utm_m[1]-auxiliary.origin_utm_m[1],originalMesh.vertical_origin_source_m-auxiliary.vertical_origin_source_m]:[0,0,0];
-  const raw=new Float32Array(await rectifyMesh(g.file,await r.arrayBuffer(),{stride:5,three:true,offset})),base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
+  const rectified=new Float32Array(await rectifyMesh(g.file,await r.arrayBuffer(),{stride:5,three:true,offset}));
+  const raw=removeRebuiltWallFaces(rectified,offset);
+  g={...g,vertices:raw.length/5};
+  const base=new Float32Array(g.vertices*3),uv=new Float32Array(g.vertices*2);
   for(let i=0;i<g.vertices;i++){base.set(raw.subarray(i*5,i*5+3),i*3);uv.set(raw.subarray(i*5+3,i*5+5),i*2);}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(base.slice(),3).setUsage(THREE.DynamicDrawUsage));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
   const mesh=new THREE.Mesh(geo,photographicMaterial(textures.get(g.texture)));mesh.frustumCulled=false;mesh.userData.id=g.building;groundGroup.add(mesh);
@@ -305,6 +314,85 @@ async function loadOriginalMesh(){
  }
  for(let i=0;i<originalMesh.geometries.length;i+=6)await Promise.all(originalMesh.geometries.slice(i,i+6).map(loadGeometry));
  setGeometryMode();
+}
+function removeRebuiltWallFaces(raw,offset){
+ if(!rebuiltEdges.size)return raw;
+ const result=new Float32Array(raw.length);let write=0;
+ for(let i=0;i<raw.length;i+=15){
+  const x=(raw[i]+raw[i+5]+raw[i+10])/3+offset[0];
+  const y=-(raw[i+2]+raw[i+7]+raw[i+12])/3+offset[1];
+  const z=(raw[i+1]+raw[i+6]+raw[i+11])/3+offset[2];
+  const col=Math.floor(x-auxiliary.west),row=Math.floor(auxiliary.north-y);
+  let hidden=false;
+  if(col>=0&&row>=0&&col<auxiliary.width&&row<auxiliary.height){
+   const edge=auxiliary.edgeGrid[row*auxiliary.width+col];
+   if(rebuiltEdges.has(edge)){
+    const [,s0,s1,bottom,top,x0,y0,x1,y1]=rebuiltManifest.edges[edge];
+    const len=Math.hypot(x1-x0,y1-y0),tx=(x1-x0)/len,ty=(y1-y0)/len,along=(x-x0)*tx+(y-y0)*ty,distance=(x-x0)*ty-(y-y0)*tx;
+    const ax=raw[i+5]-raw[i],ay=raw[i+6]-raw[i+1],az=raw[i+7]-raw[i+2],bx=raw[i+10]-raw[i],by=raw[i+11]-raw[i+1],bz=raw[i+12]-raw[i+2];
+    const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+    const normal=Math.hypot(nx,ny,nz);
+    hidden=z>=bottom-.08&&z<=top+.08&&along>=s0-.08&&along<=s1+.08&&Math.abs(distance)<2.6&&Math.abs(ny)<.83*normal&&Math.abs(nx*ty+nz*tx)>=.46*normal;
+    for(let k=i;k<i+15&&hidden;k+=5){
+     const s=(raw[k]+offset[0]-x0)*tx+(-raw[k+2]+offset[1]-y0)*ty,v=raw[k+1]+offset[2];
+     if(s<s0-.25||s>s1+.25||v<bottom-.25||v>top+.25)hidden=false;
+    }
+   }
+  }
+  if(!hidden){result.set(raw.subarray(i,i+15),write);write+=15;}
+ }
+ return result.subarray(0,write);
+}
+async function loadRebuiltWalls(loader){
+ const offset=[originalMesh.origin_utm_m[0]-auxiliary.origin_utm_m[0],originalMesh.origin_utm_m[1]-auxiliary.origin_utm_m[1],originalMesh.vertical_origin_source_m-auxiliary.vertical_origin_source_m];
+ const bounds=block.bounds_local_m;
+ const groups=rebuiltManifest.groups.filter(g=>g.center[0]>bounds[0]+offset[0]-100&&g.center[0]<bounds[2]+offset[0]+100&&g.center[1]>bounds[1]+offset[1]-100&&g.center[1]<bounds[3]+offset[1]+100);
+ const named=new Map();
+ for(const [id,item] of buildings){
+  const col=Math.floor(item.center[0]+offset[0]-auxiliary.west),row=Math.floor(auxiliary.north-item.center[1]-offset[1]);
+  if(col>=0&&row>=0&&col<auxiliary.width&&row<auxiliary.height){const footprint=auxiliary.grid[row*auxiliary.width+col];if(footprint)named.set(footprint,id);}
+ }
+ for(const group of groups){
+  const loaded=[];
+  try{
+   for(const file of group.models){
+    const url=new URL('../area3d/datos/frentes-piloto/'+file,location.href),model=await (await fetch(url)).json();
+    const [response,texture]=await Promise.all([fetch(new URL(model.buffers[0].uri,url)),loader.loadAsync(new URL(model.images[0].uri,url).href)]);
+    if(!response.ok)throw Error('Falta geometría de fachada');
+    texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+    const raw=new Float32Array(await response.arrayBuffer()),parts=new Map();
+    for(let i=0;i<raw.length;i+=24){
+     const id=Math.round(raw[i+7])-rebuiltManifest.parcel_start+1;
+     if(id<1||id>auxiliary.rows.length)continue;
+     const x=(raw[i]+raw[i+8]+raw[i+16])/3-offset[0],n=(raw[i+1]+raw[i+9]+raw[i+17])/3-offset[1];
+     if(x<bounds[0]-22||x>bounds[2]+22||n<bounds[1]-22||n>bounds[3]+22)continue;
+     if(!parts.has(id))parts.set(id,[]);
+     parts.get(id).push(i);
+    }
+    for(const [id,indices] of parts){
+     const count=indices.length*3,base=new Float32Array(count*3),uv=new Float32Array(count*2),q=new Float32Array(count);
+     const building=named.get(id),item=buildings.get(building),profile=auxiliary.rows[id-1][0],floors=Math.floor(profile/3)+1;
+     let vertex=0;
+     for(const i of indices)for(let k=i;k<i+24;k+=8){
+      base.set([raw[k]-offset[0],raw[k+2]-offset[2],-(raw[k+1]-offset[1])],vertex*3);
+      uv.set([raw[k+3],raw[k+4]],vertex*2);q[vertex]=raw[k+6]*(item?item.b.floors/floors:1);vertex++;
+     }
+     const geo=new THREE.BufferGeometry();
+     geo.setAttribute('position',new THREE.BufferAttribute(base.slice(),3).setUsage(THREE.DynamicDrawUsage));
+     geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
+     const mesh=new THREE.Mesh(geo,photographicMaterial(texture));mesh.frustumCulled=false;mesh.userData.id=building;
+     const part={mesh,base,id:building??null,q,inferred:building?null:new Uint16Array(indices.length).fill(id),file:'fachada-'+id};
+     loaded.push(part);
+     if(!building)auxiliaryIds.add(id);
+    }
+   }
+   for(const part of loaded){groundGroup.add(part.mesh);photoParts.push(part);}
+   for(const edge of group.edges){
+    const p=rebuiltManifest.edges[edge],x=(p[5]+p[7])/2-offset[0],n=(p[6]+p[8])/2-offset[1];
+    if(x>=bounds[0]-18&&x<=bounds[2]+18&&n>=bounds[1]-18&&n<=bounds[3]+18)rebuiltEdges.add(edge);
+   }
+  }catch(_){for(const part of loaded){part.mesh.geometry.dispose();part.mesh.material.dispose();}}
+ }
 }
 async function loadAuxiliaryCase(id){
  if(!auxiliary)return;

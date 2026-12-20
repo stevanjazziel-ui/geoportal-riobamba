@@ -1,0 +1,15 @@
+{
+  "accepted": 18039,
+  "partial": 9097,
+  "rejected": 6134,
+  "straightened_bands": 2312,
+  "irregular": 4715,
+  "reconstructed_footprints": 7823,
+  "models": 250,
+  "transfer_bytes": 165823557,
+  "source_faces": 4057348,
+  "seconds": 216.5,
+  "groups": 161,
+  "additional_footprints_with_reconstructed_moving_facade": 0,
+  "additional_inside": 0
+}

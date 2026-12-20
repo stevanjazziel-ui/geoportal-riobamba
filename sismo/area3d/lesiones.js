@@ -38,7 +38,8 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  float ratio=clamp(tone*tone/max(photoY,.00001),.85,1.14);
  vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
- float profile=fsInput.attributes.profile,q=fsInput.attributes.floor_q;
+ float raw=floor(fsInput.attributes.profile+.5),profile=raw>=32.0?mod(raw,32.0):raw,q=fsInput.attributes.floor_q;
+ if(raw>=32.0){float index=floor(raw/32.0);float active=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;if(active>.5)discard;}
  if(profile<0.0||q<0.15)return;
  float damageRow=profile;vec3 site=vec3(0.0);
  if(u_spatial>.5&&fsInput.attributes.parcel>=0.0){site=lesionSiteData(fsInput.attributes.parcel);damageRow=site.g;}
