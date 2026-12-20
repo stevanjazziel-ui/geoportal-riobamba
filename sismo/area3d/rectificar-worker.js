@@ -1,6 +1,6 @@
 // Project supported facade walls and rectify connected photographic charts.
 import {repairOrangeRoof} from './reparar-techo-naranja.js?v=1';
-import {straightenRoofs} from './rectificar-techos.js?v=1';
+import {straightenRoofs} from './rectificar-techos.js?v=2';
 
 let reference;
 self.onmessage=({data})=>{
@@ -41,7 +41,7 @@ function rectify(buffer,options,ref){
  // Inspect the surface before moving it. Creases shared with roofs or a
  // different wall plane are anchors, including at duplicated UV vertices.
  for(let i=0;i<count;i++)original.set(current(i),i*3);
- const anchors=new Set(),eligible=new Uint32Array(count);
+ const anchors=new Set(),eligible=new Uint32Array(count),wallEdges=new Map();
  for(let i=0;i<count;i+=3){
   const p=position(i),b=position(i+1),c=position(i+2);
   const x=(p[0]+b[0]+c[0])/3,y=(p[1]+b[1]+c[1])/3;
@@ -49,12 +49,18 @@ function rectify(buffer,options,ref){
   const edge=col>=0&&row>=0&&col<width&&row<height?grid[row*width+col]:0;
   const normal=cross(p,b,c),area=Math.hypot(...normal);
   const plane=planes[edge-1];
-  const wall=plane&&area>1e-6&&Math.abs(normal[2])<.55*area&&Math.abs(normal[0]*plane[1]+normal[1]*plane[2])>.72*area;
+  const wall=plane&&area>1e-6&&Math.abs(normal[2])<.62*area&&Math.abs(normal[0]*plane[1]+normal[1]*plane[2])>.69*area;
   for(let j=i;j<i+3;j++){
-   if(wall)eligible[j]=edge;
-   else anchors.add(key(j));
+   if(wall){
+    eligible[j]=edge;
+    const one=key(j),two=key(i+(j-i+1)%3),id=one<two?one+'|'+two:two+'|'+one;
+    const side=wallEdges.get(id);
+    if(side)side.count++;
+    else wallEdges.set(id,{count:1,one,two});
+   }else anchors.add(key(j));
   }
  }
+ for(const {count,one,two} of wallEdges.values())if(count===1){anchors.add(one);anchors.add(two);}
  const vertexPlane=new Map();
  for(let i=0;i<count;i++){
   const edge=eligible[i];
@@ -72,7 +78,7 @@ function rectify(buffer,options,ref){
   if(above<.75||above>base[2]+2.8||Math.abs(distance)>3.1)continue;
   const weight=Math.min(1,(above-.75)/1.1)*Math.min(1,(3.1-Math.abs(distance))/.8);
   const roofBlend=Math.max(.18,Math.min(1,(roof-above+.45)/1.3));
-  const step=Math.max(-1.15,Math.min(1.15,distance*strength*weight*roofBlend));
+  const step=Math.max(-1.32,Math.min(1.32,distance*Math.min(.97,strength*1.3)*weight*roofBlend));
   a[k]-=nx*step;if(three)a[k+2]+=ny*step;else a[k+1]-=ny*step;
   edgeIds[i]=edge;moves[i*2]=nx*step;moves[i*2+1]=ny*step;
  }
@@ -92,17 +98,19 @@ function rectify(buffer,options,ref){
  }
  // Connect only faces sharing a geometric vertex AND its original UV within
  // the same supported plane. This preserves seams between photographs.
+ const roofByFace=three?null:straightenRoofs(a,stride,ref,key);
  const parents=new Int32Array(count/3).fill(-1),edgeByFace=new Uint32Array(count/3),seen=new Map();
  function root(i){while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;}
  const chartKey=i=>key(i)+'/'+Math.round(a[i*stride+3]*65536)+'/'+Math.round(a[i*stride+4]*65536);
  for(let i=0;i<count;i+=3){
-  const edge=edgeIds[i];
-  if(!edge||edgeIds[i+1]!==edge||edgeIds[i+2]!==edge)continue;
-  const n=cross(original.subarray(i*3,i*3+3),original.subarray((i+1)*3,(i+1)*3+3),original.subarray((i+2)*3,(i+2)*3+3));
-  if(Math.abs(n[2])>.65*Math.hypot(...n))continue;
+  const roof=roofByFace?.[i/3];
+  const wall=eligible[i];
+  const edge=roof?planes.length+roof:wall&&eligible[i+1]===wall&&eligible[i+2]===wall?wall:0;
+  if(!edge)continue;
   const face=i/3;parents[face]=face;edgeByFace[face]=edge;
   for(let j=i;j<i+3;j++){
-   const k=edge+'/'+chartKey(j),other=seen.get(k);
+   const one=chartKey(j),two=chartKey(i+(j-i+1)%3);
+   const k=edge+'/'+(one<two?one+'|'+two:two+'|'+one),other=seen.get(k);
    if(other!==undefined)parents[root(face)]=root(other);else seen.set(k,face);
   }
  }
@@ -110,7 +118,7 @@ function rectify(buffer,options,ref){
  for(let i=0;i<parents.length;i++)if(parents[i]>=0){const r=root(i);if(!charts.has(r))charts.set(r,[]);charts.get(r).push(i);}
  for(const faces of charts.values()){
   if(faces.length<6)continue;
-  const [,nx,ny]=planes[edgeByFace[faces[0]]-1],vertices=[],edges=new Map();
+  const wall=planes[edgeByFace[faces[0]]-1],vertices=[],edges=new Map();
   for(const f of faces){
    for(let j=0;j<3;j++){
     const i=f*3+j,l=f*3+(j+1)%3,one=chartKey(i),two=chartKey(l);
@@ -120,7 +128,7 @@ function rectify(buffer,options,ref){
    }
   }
   const fixed=new Set();for(const {count,one,two} of edges.values())if(count===1){fixed.add(one);fixed.add(two);}
-  const points=vertices.map(i=>{const p=current(i),k=i*stride;return [-ny*p[0]+nx*p[1],p[2],a[k+3],a[k+4]];});
+  const points=vertices.map(i=>{const p=current(i),k=i*stride;return wall?[-wall[2]*p[0]+wall[1]*p[1],p[2],a[k+3],a[k+4]]:[p[0],p[1],a[k+3],a[k+4]];});
   const center=points.reduce((v,p)=>[v[0]+p[0]/points.length,v[1]+p[1]/points.length],[0,0]);
   const matrix=Array.from({length:3},()=>[0,0,0]),u=[0,0,0],v=[0,0,0];
   for(const p of points){const x=[p[0]-center[0],p[1]-center[1],1];for(let i=0;i<3;i++){u[i]+=x[i]*p[2];v[i]+=x[i]*p[3];for(let j=0;j<3;j++)matrix[i][j]+=x[i]*x[j];}}
@@ -148,9 +156,6 @@ function rectify(buffer,options,ref){
    break;
   }
  }
- if(!three){
-  straightenRoofs(buffer,stride);
-  if(options.orangeRoof)repairOrangeRoof(buffer,stride);
- }
+ if(!three&&options.orangeRoof)repairOrangeRoof(buffer,stride);
  return buffer;
 }
