@@ -53,8 +53,14 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
    material.diffuse*=.83+pieceRandom(id,4.0)*.17;return;
   }
   if(start>=0.0&&u_collapse_time>=start){
-   float dust=clamp((u_collapse_time-start)*.16,0.0,.5);
-   material.diffuse=mix(material.diffuse,vec3(.42,.36,.28),dust);
+   float elapsed=u_collapse_time-start;
+   vec3 p=fsInput.attributes.positionMC;
+   vec3 facet=cross(dFdx(p),dFdy(p));
+   facet/=max(length(facet),.00001);
+   float relief=.75+.25*abs(dot(facet,normalize(vec3(-.4,.51,.75))));
+   float powder=lesionHash(floor(p.xy*7.0)+floor(p.z*7.0));
+   float dust=smoothstep(.35,2.2,elapsed)*(.12+.16*powder);
+   material.diffuse=mix(material.diffuse,vec3(.57,.48,.37),dust)*relief;
   }
  }
  if(profile<0.0||q<0.15)return;

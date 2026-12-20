@@ -10,6 +10,7 @@ const displacement=`
   float zoom=mix(1.0,u_scale,emphasis);
   float spread=mix(1.0,u_spread,emphasis);
   v_rubble=step(2.5,piece);
+  v_impact=0.0;
   v_visible=1.0;
   if(v_rubble<.5){
    float age=max(0.0,u_age-(2.0-piece)*.37);
@@ -23,6 +24,7 @@ const displacement=`
    center.xy+=vec2(.82,-.56)*fall*(piece+1.0)*(spread*1.9+zoom*.42);
    vsOutput.positionMC=center+rel;
    vsOutput.positionMC.z=max(.035,vsOutput.positionMC.z);
+   v_impact=smoothstep(.44,.97,fall);
   }else{
    float elapsed=u_age-.18*mod(piece,5.0);
    v_visible=step(0.0,elapsed)*u_debris;
@@ -39,16 +41,24 @@ const displacement=`
    rel=twist(rel,normalize(vec3(-direction.y,direction.x,.29)),min(age,flight+.4)*2.1);
    vsOutput.positionMC=center+rel;
    vsOutput.positionMC.z=max(.045,vsOutput.positionMC.z);
+   v_impact=smoothstep(flight*.62,flight+.20,age);
   }
  }
 `;
 const surface=`
  void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
   if(v_visible<.5)discard;
+  vec3 p=fsInput.attributes.positionMC;
+  vec3 normal=cross(dFdx(p),dFdy(p));
+  normal/=max(length(normal),.00001);
+  float light=.76+.24*abs(dot(normal,normalize(vec3(-.40,.55,.73))));
+  vec3 photo=material.diffuse;
   if(v_rubble>.5){
-   vec3 photo=material.diffuse;
-   material.diffuse=mix(photo,vec3(.52,.43,.34),.21)*.90;
+   float grain=fract(sin(dot(floor(p*2.9),vec3(22.19,67.5,38.1)))*9412.17);
+   vec3 dust=vec3(.61,.52,.42)*(.83+.21*grain);
+   photo=mix(photo,dust,.10+v_impact*.19);
   }
+  material.diffuse=photo*mix(1.0,light,.38+v_impact*.62);
  }
 `;
 
@@ -72,7 +82,7 @@ export class PanoramaCollapse {
   this.models.set(id,entry);
   const shader=new C.CustomShader({
    lightingModel:C.LightingModel.UNLIT,
-   varyings:{v_visible:C.VaryingType.FLOAT,v_rubble:C.VaryingType.FLOAT},
+   varyings:{v_visible:C.VaryingType.FLOAT,v_rubble:C.VaryingType.FLOAT,v_impact:C.VaryingType.FLOAT},
    uniforms:{
     u_age:{type:C.UniformType.FLOAT,value:-1},
     u_scale:{type:C.UniformType.FLOAT,value:1},

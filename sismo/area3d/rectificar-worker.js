@@ -1,4 +1,7 @@
 // Project supported facade walls and rectify connected photographic charts.
+import {repairOrangeRoof} from './reparar-techo-naranja.js?v=1';
+import {straightenRoofs} from './rectificar-techos.js?v=1';
+
 let reference;
 self.onmessage=({data})=>{
  if(data.type==='init'){reference=data.reference;return;}
@@ -144,6 +147,10 @@ function rectify(buffer,options,ref){
    for(let j=0;j<vertices.length;j++){const k=vertices[j]*stride;a[k+3]=next[j][0];a[k+4]=next[j][1];}
    break;
   }
+ }
+ if(!three){
+  straightenRoofs(buffer,stride);
+  if(options.orangeRoof)repairOrangeRoof(buffer,stride);
  }
  return buffer;
 }
