@@ -16,12 +16,12 @@ nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10
 <div id="stage"></div>
 <div id="overlay"><p id="hint" role="status">Riobamba · Escenario fuerte hipotético<br>Preparando la maqueta del piloto…</p>
 <div><nav>
-<a id="apple" class="primary" hidden rel="ar" href="detalle.usdz"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%2308252a' stroke-width='2' d='M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10'/%3E%3C/svg%3E">Colocar sobre una mesa · HD</a>
+<a id="apple" class="primary" hidden rel="ar" href="detalle.usdz?v=3"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%2308252a' stroke-width='2' d='M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10'/%3E%3C/svg%3E">Colocar sobre una mesa · HD</a>
 <button id="place" class="primary" hidden disabled>Colocar sobre una mesa</button>
 <button id="play" class="primary" disabled>▶ Ver sismo</button>
 <button id="close" hidden aria-label="Salir de realidad aumentada">×</button>
 </nav><nav id="alternatives">
-<a id="light" hidden href="piloto.usdz" rel="ar"><img alt="" style="width:0;margin:0" src="ar-marcador.png">Versión ligera</a><button id="marker" disabled>Usar marcador</button><a href="ar-marcador.pdf" target="_blank" rel="noopener">Imprimir marcador</a>
+<a id="light" hidden href="piloto.usdz?v=3" rel="ar"><img alt="" style="width:0;margin:0" src="ar-marcador.png">Versión ligera</a><button id="marker" disabled>Usar marcador</button><a href="ar-marcador.pdf" target="_blank" rel="noopener">Imprimir marcador</a>
 </nav></div></div>
 <script>
 const apple=document.getElementById('apple');
@@ -30,5 +30,5 @@ document.getElementById('light').hidden=apple.hidden;
 if(!apple.hidden)document.getElementById('hint').textContent='Sismo fuerte hipotético · Abre la maqueta y elige RA en Quick Look.';
 </script>
 <script type="module">
-import('./mesa.js?v=2').catch(()=>{document.getElementById('hint').textContent=apple.hidden?'No se pudo abrir la maqueta. Prueba con Chrome o Safari actualizado y recarga.':'Abre la maqueta en Quick Look y elige RA.';});
+import('./mesa.js?v=3').catch(()=>{document.getElementById('hint').textContent=apple.hidden?'No se pudo abrir la maqueta. Prueba con Chrome o Safari actualizado y recarga.':'Abre la maqueta en Quick Look y elige RA.';});
 </script></body></html>

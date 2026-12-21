@@ -1,23 +1,24 @@
 import * as T from 'three';
 export async function details(renderer,model,base,meta){
- const [nodes,bytes]=await Promise.all([fetch('sectores.json').then(r=>r.json()).then(m=>m.nodes),
-  fetch('respuesta.f16').then(r=>r.arrayBuffer())]);
+ const [nodes,bytes,bounds]=await Promise.all([fetch('sectores.json').then(r=>r.json()).then(m=>m.nodes),
+  fetch('respuesta.f16').then(r=>r.arrayBuffer()),fetch('limites.json').then(r=>r.json())]);
  if(bytes.byteLength!==meta.samples*648*4||!renderer.capabilities.isWebGL2)throw Error('Datos de respuesta incompatibles');
  const bank=new T.DataTexture(new Uint16Array(bytes),meta.samples,648,T.RGFormat,T.HalfFloatType);
  bank.needsUpdate=true;
- const worker=new Worker(new URL('./detalle-worker.js?v=2',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./detalle-worker.js?v=3',import.meta.url),{type:'module'});
  const clock={value:0},group=new T.Group();
  model.add(group);
  const cache=new Map(),waiting=new Set(),errors=new Map();
  let current=[],target=[],last=-1000,disabled=false;
- const ancestry=new Map();
+ const ancestry=new Map(),roots=nodes[3774][5],branch=new Map();
  function index(id,path){
   ancestry.set(id,new Set([...path,id]));
+  branch.set(id,[...path,id][1]);
   for(const child of nodes[id][5])index(child,ancestry.get(id));
  }
  index(3774,[]);
  const low=navigator.deviceMemory&&navigator.deviceMemory<=4;
- const matrix=new T.Matrix4(),frustum=new T.Frustum(),sphere=new T.Sphere();
+ const matrix=new T.Matrix4(),frustum=new T.Frustum(),box=new T.Box3();
  const origin=new T.Vector3(),scale=.54/2362;
  const vertexShader=`
  attribute vec4 track;
@@ -59,13 +60,22 @@ export async function details(renderer,model,base,meta){
   }
  }
  function publish(){
-  if(!target.length||target.some(id=>!cache.has(id)))return;
-  const stamp=performance.now();
+  const stamp=performance.now(),selected=[];
+  for(const [index,root] of roots.entries()){
+   const wanted=target.filter(id=>branch.get(id)===root);
+   const previous=current.filter(id=>branch.get(id)===root);
+   const ready=wanted.length&&wanted.every(id=>cache.has(id));
+   // Keep the last covering ancestor while its detailed children download.
+   const keep=wanted.length&&wanted.every(id=>previous.some(old=>ancestry.get(id).has(old)));
+   const use=ready?wanted:keep?previous:[];
+   base.children[index].visible=!use.length;
+   selected.push(...use);
+  }
   for(const id of current)cache.get(id).part.visible=false;
-  for(const id of target){
+  for(const id of selected){
    const entry=cache.get(id);entry.part.visible=true;entry.stamp=stamp;
   }
-  base.visible=false;current=target;
+  current=selected;
   trim();
  }
  function pump(){
@@ -90,7 +100,7 @@ export async function details(renderer,model,base,meta){
    const material=new T.ShaderMaterial({uniforms:{seconds:clock,bank:{value:bank},photo:{value:photo}},vertexShader,fragmentShader,side:T.DoubleSide});
    const part=new T.Mesh(geo,material);part.visible=false;group.add(part);
    cache.set(id,{part,photo,stamp:performance.now(),size:a.byteLength+photo.image.width*photo.image.height*6});
-   publish();trim();
+   publish();
   }catch(e){errors.set(id,performance.now()+20000);console.warn('Detalle del sector',id,e.message);}
   finally{if(url)URL.revokeObjectURL(url);waiting.delete(id);pump();}
  };
@@ -103,37 +113,37 @@ export async function details(renderer,model,base,meta){
   model.worldToLocal(origin);
   function info(id,depth){
    const [x,y,z,r,n,children]=nodes[id];
-   sphere.center.set(x*scale,y*scale*3+.0003,z*scale);sphere.radius=(r+35)*scale;
-   const distance=origin.distanceTo(sphere.center);
-   const pixels=r*scale*renderer.domElement.height*Math.abs(cam.projectionMatrix.elements[5])/Math.max(.005,distance);
-   const screen=sphere.center.clone().applyMatrix4(matrix);
-   return {id,depth,n,children,visible:frustum.intersectsSphere(sphere),pixels,priority:pixels/(1+screen.x**2+screen.y**2)};
+   const [west,south,bottom,east,north,top]=bounds[id];
+   box.min.set(west*scale,bottom*scale+.0003,-north*scale);
+   box.max.set(east*scale,top*scale+.0003,-south*scale);
+   const distance=Math.max(.002,box.distanceToPoint(origin));
+   const pixels=Math.max(east-west,north-south)*.5*scale*renderer.domElement.height*Math.abs(cam.projectionMatrix.elements[5])/distance;
+   const screen=box.getCenter(new T.Vector3()).applyMatrix4(matrix);
+   const priority=pixels/(1+screen.x**2+screen.y**2);
+   return {id,depth,n,children,visible:frustum.intersectsBox(box),pixels,priority};
   }
   const cut=nodes[3774][5].map(id=>info(id,0)).filter(a=>a.visible);
   let total=cut.reduce((sum,a)=>sum+a.n,0);
   for(let iter=0;iter<100;iter++){
-   const item=cut.filter(c=>!c.block&&c.children.length&&(c.depth===0||c.pixels>740)).sort((a,b)=>b.priority-a.priority)[0];
+   const item=cut.filter(c=>!c.block&&c.children.length&&(c.depth===0||c.pixels>230)).sort((a,b)=>b.priority-a.priority)[0];
    if(!item)break;
    const next=item.children.map(id=>info(id,item.depth+1)).filter(c=>c.visible);
    const vertices=total-item.n+next.reduce((sum,a)=>sum+a.n,0);
-   if(!next.length||vertices>(low?820000:1450000)||cut.length+next.length-1>(low?16:26)){item.block=true;continue;}
+   if(!next.length||vertices>(low?1050000:1850000)||cut.length+next.length-1>(low?22:38)){item.block=true;continue;}
    total=vertices;cut.splice(cut.indexOf(item),1,...next);
   }
   return cut.sort((a,b)=>b.priority-a.priority).map(c=>c.id);
  }
  return (now,time,cam)=>{
   clock.value=time;
-  if(now-last<480||disabled||!cam)return;
+  if(now-last<240||disabled||!cam)return;
   last=now;
   const next=select(cam);
   if(!next.length)return;
-  target=next;
-  // Keep the previous complete cut while refining. Restore the full pilot on a pan to new coverage.
-  if(current.length&&target.some(id=>!current.includes(id))&&
-     (target.every(id=>!current.includes(id))||target.some(id=>!current.some(prev=>ancestry.get(id)?.has(prev)||ancestry.get(prev)?.has(id))))){
-   base.visible=true;for(const id of current)cache.get(id).part.visible=false;
-   current=[];
+  if(next.length===target.length&&next.every((id,j)=>target[j]===id)){
+   pump();return;
   }
+  target=next;
   publish();pump();
  };
 }

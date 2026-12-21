@@ -42,10 +42,10 @@ self.onmessage=async({data:id})=>{
    const parcel=v[k+7],p=v[k+5],row=m.rows[parcel-meta.sites.length];
    const [group,pga]=sites[parcel]??meta.ref,fall=falls.get(parcel);
    const q=p<0?0:row?floorLevel(p,v[k+2]-row[1],row[2]):v[k+6];
-   a[i]=v[k]*scale;a[i+1]=v[k+2]*scale*3+.0003;a[i+2]=-v[k+1]*scale;
+   a[i]=v[k]*scale;a[i+1]=v[k+2]*scale+.0003;a[i+2]=-v[k+1]*scale;
    a[i+3]=v[k+3];a[i+4]=1-v[k+4];
    a[i+5]=(group*24+Math.max(0,p))*9+Math.min(8,Math.max(0,q));
-   a[i+6]=pga*scale*10;a[i+7]=fall?fall[4]:1000;a[i+8]=fall?fall[9]*scale*3+.0003:0;
+   a[i+6]=pga*scale*10;a[i+7]=fall?fall[4]:1000;a[i+8]=fall?fall[9]*scale+.0003:0;
   }
   self.postMessage({id,a,photo},[a.buffer]);
  }catch(e){self.postMessage({id,error:String(e)});}

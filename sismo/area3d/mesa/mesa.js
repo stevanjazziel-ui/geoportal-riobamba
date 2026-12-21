@@ -39,18 +39,27 @@ async function bytes(url){
  if(!res.ok)throw Error(url);
  return res.arrayBuffer();
 }
-const [meta,mesh,series,photo]=await Promise.all([
- fetch('mesa.json').then(r=>r.json()),bytes('piloto.bin'),bytes('series.bin'),new T.TextureLoader().loadAsync('foto.jpg')
+const [meta,mesh,series,photo,branches]=await Promise.all([
+ fetch('mesa.json?v=3').then(r=>r.json()),bytes('piloto.bin?v=3'),bytes('series.bin?v=3'),new T.TextureLoader().loadAsync('foto.jpg'),fetch('ramas.json').then(r=>r.json())
 ]);
 photo.colorSpace=T.SRGBColorSpace;photo.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const material=new T.MeshBasicMaterial({map:photo,side:T.DoubleSide});
 const samples=new Float32Array(series);
-for(const {start,count} of meta.tracks){
- const buf=new T.InterleavedBuffer(new Float32Array(mesh,start*20,count*5),5);
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));
- geo.setAttribute('uv',new T.InterleavedBufferAttribute(buf,2,3));
- base.add(new T.Mesh(geo,material));
+// Tracks are stored in original sector order. A sector can be replaced independently.
+for(let j=0;j<5;j++)base.add(new T.Group());
+for(const [index,{start}] of meta.tracks.entries()){
+ let cursor=start;
+ for(const [branch,count] of branches[index].entries()){
+  if(!count)continue;
+  const buf=new T.InterleavedBuffer(new Float32Array(mesh,cursor*20,count*5),5);
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));
+  geo.setAttribute('uv',new T.InterleavedBufferAttribute(buf,2,3));
+  const part=new T.Mesh(geo,material);
+  part.userData.track=index;
+  base.children[branch].add(part);
+  cursor+=count;
+ }
 }
 let elapsed=0,last=0,playing=false,frameIndex=-1;
 const duration=(meta.samples-1)*meta.dt;
@@ -58,18 +67,19 @@ function show(t){
  const index=Math.min(meta.samples-1,Math.floor(t/meta.dt));
  if(index===frameIndex)return;
  frameIndex=index;
- base.children.forEach((part,i)=>{
+ for(const branch of base.children)for(const part of branch.children){
+  const i=part.userData.track;
   const at=(i*meta.samples+index)*4;
   part.position.fromArray(samples,at);
   part.scale.y=samples[at+3];
- });
+ }
 }
 function pause(){playing=false;$('play').textContent=elapsed>=duration?'↻ Repetir':'▶ Ver sismo';}
 function toggle(){
  if(playing)return pause();
  if(elapsed>=duration)elapsed=0;
  last=0;playing=true;$('play').textContent='Ⅱ Pausar';
- if(mode==='3d')status('Sismo fuerte hipotético · Movimiento ×10 · Altura ×3');
+ if(mode==='3d')status('Sismo fuerte hipotético · Movimiento ×10 · Altura a escala');
 }
 const view={renderer,scene,frame(fn){spatial=fn;},markerCamera(c,v){optical=c;videoSource=v;},pick(){if(session&&!session.overlay)toggle();},
  setMode(next){
@@ -97,7 +107,7 @@ function home(){
  session=null;pause();view.setMode('3d');
  $('close').hidden=true;$('play').hidden=false;$('alternatives').hidden=false;
  $('apple').hidden=!apple;$('place').hidden=!hasXR;
- status(apple?'Sismo fuerte hipotético · Elige RA en Quick Look para colocar el piloto.':hasXR?'Riobamba · Sismo fuerte hipotético · Movimiento ×10 · Altura ×3':'Usa el marcador impreso para ver el piloto sobre la mesa o reproduce en 3D.');
+ status(apple?'Sismo fuerte hipotético · Elige RA en Quick Look para colocar el piloto.':hasXR?'Riobamba · Sismo fuerte hipotético · Movimiento ×10 · Altura a escala':'Usa el marcador impreso para ver el piloto sobre la mesa o reproduce en 3D.');
 }
 async function enter(kind){
  pause();elapsed=0;show(0);
@@ -165,7 +175,7 @@ renderer.domElement.addEventListener('wheel',e=>{
 function streamDetail(){
  if(streamDetail.started)return;
  streamDetail.started=true;
- import('./detalle.js?v=2').then(({details})=>details(renderer,model,base,meta)).then(fn=>detailFrame=fn).catch(err=>console.warn('Se conserva la malla inicial',err));
+ import('./detalle.js?v=3').then(({details})=>details(renderer,model,base,meta)).then(fn=>detailFrame=fn).catch(err=>console.warn('Se conserva la malla inicial',err));
 }
 if(!apple)streamDetail();
 else for(const id of ['play','marker'])$(id).addEventListener('click',streamDetail,{once:true});
