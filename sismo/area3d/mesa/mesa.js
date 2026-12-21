@@ -1,0 +1,133 @@
+import * as T from 'three';
+import {useXR,useMarker} from './lahars-ar-tracking.js';
+const $=id=>document.getElementById(id),stage=$('stage'),overlay=$('overlay');
+const status=text=>{$('hint').textContent=text;$('hint').hidden=!text;};
+const apple=!$('apple').hidden;
+let hasXR=false;
+try{hasXR=!apple&&await navigator.xr?.isSessionSupported('immersive-ar')===true;}catch{}
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(43,1,.005,15);
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+renderer.xr.enabled=true;
+renderer.xr.setReferenceSpaceType('local');
+renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
+renderer.setClearColor(0,0);
+stage.append(renderer.domElement);
+const anchor=new T.Group(),model=new T.Group();
+scene.add(anchor);anchor.add(model);
+let videoSource;
+let mode='3d',optical=null,spatial=null,session=null,touching=false;
+function resize(){
+ if(renderer.xr.isPresenting)return;
+ const w=innerWidth,h=innerHeight;
+ const aspect=mode==='marker'&&videoSource?videoSource.videoWidth/videoSource.videoHeight:w/h;
+ const cw=Math.max(w,h*aspect),ch=cw/aspect;
+ renderer.setSize(cw,ch,false);
+ Object.assign(renderer.domElement.style,{width:cw+'px',height:ch+'px',left:(w-cw)/2+'px',top:(h-ch)/2+'px'});
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+ const d=.89/Math.min(1,camera.aspect);
+ camera.position.set(0,d*.73,d*.68);camera.lookAt(0,0,0);
+}
+resize();addEventListener('resize',resize);
+async function bytes(url){
+ const res=await fetch(url);
+ if(!res.ok)throw Error(url);
+ return res.arrayBuffer();
+}
+const [meta,mesh,series,photo]=await Promise.all([
+ fetch('mesa.json').then(r=>r.json()),bytes('piloto.bin'),bytes('series.bin'),new T.TextureLoader().loadAsync('foto.jpg')
+]);
+photo.colorSpace=T.SRGBColorSpace;photo.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+const material=new T.MeshBasicMaterial({map:photo,side:T.DoubleSide});
+const samples=new Float32Array(series);
+for(const {start,count} of meta.tracks){
+ const buf=new T.InterleavedBuffer(new Float32Array(mesh,start*20,count*5),5);
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0));
+ geo.setAttribute('uv',new T.InterleavedBufferAttribute(buf,2,3));
+ model.add(new T.Mesh(geo,material));
+}
+let elapsed=0,last=0,playing=false,frameIndex=-1;
+const duration=(meta.samples-1)*meta.dt;
+function show(t){
+ const index=Math.min(meta.samples-1,Math.floor(t/meta.dt));
+ if(index===frameIndex)return;
+ frameIndex=index;
+ model.children.forEach((part,i)=>{
+  const at=(i*meta.samples+index)*4;
+  part.position.fromArray(samples,at);
+  part.scale.y=samples[at+3];
+ });
+}
+function pause(){playing=false;$('play').textContent=elapsed>=duration?'↻ Repetir':'▶ Ver sismo';}
+function toggle(){
+ if(playing)return pause();
+ if(elapsed>=duration)elapsed=0;
+ last=0;playing=true;$('play').textContent='Ⅱ Pausar';
+ if(mode==='3d')status('Sismo fuerte hipotético · Movimiento ×10 · Altura ×3');
+}
+const view={renderer,scene,frame(fn){spatial=fn;},markerCamera(c,v){optical=c;videoSource=v;},pick(){if(session&&!session.overlay)toggle();},
+ setMode(next){
+  mode=next;spatial=null;anchor.matrixAutoUpdate=mode==='3d';
+  anchor.matrix.identity();anchor.matrixWorldNeedsUpdate=true;
+  anchor.visible=mode==='3d';model.scale.setScalar(1);model.rotation.set(0,0,0);
+  if(mode!=='xr')resize();
+  return anchor;
+ }};
+renderer.setAnimationLoop((now,frame)=>{
+ spatial?.(now,frame);
+ if(mode!=='3d'){
+  $('play').hidden=!anchor.visible;
+  if(!anchor.visible&&playing)pause();
+ }
+ if(playing){
+  elapsed=Math.min(duration,elapsed+(last?Math.max(0,now-last)/1000:0));
+  show(elapsed);if(elapsed>=duration)pause();
+ }
+ last=now;
+ renderer.render(scene,mode==='marker'?optical:camera);
+});
+function home(){
+ session=null;pause();view.setMode('3d');
+ $('close').hidden=true;$('play').hidden=false;$('alternatives').hidden=false;
+ $('apple').hidden=!apple;$('place').hidden=!hasXR;
+ status(apple?'Sismo fuerte hipotético · Elige RA en Quick Look para colocar el piloto.':hasXR?'Riobamba · Sismo fuerte hipotético · Movimiento ×10 · Altura ×3':'Usa el marcador impreso para ver el piloto sobre la mesa o reproduce en 3D.');
+}
+async function enter(kind){
+ pause();elapsed=0;show(0);
+ $('place').hidden=$('apple').hidden=$('alternatives').hidden=$('play').hidden=true;
+ status('Preparando la cámara…');
+ const events={finished:home,zoomGesture:()=>touching,lightweight:true,status:text=>status(text)};
+ try{
+  session=kind==='xr'?await useXR(view,overlay,events):await useMarker(view,stage,events);
+  $('close').hidden=false;
+ }catch(e){
+  home();status(kind==='xr'?'No se pudo detectar la mesa. Puedes usar el marcador impreso.':'No se pudo iniciar el marcador. Permite la cámara y vuelve a intentarlo.');
+ }
+}
+$('place').onclick=()=>enter('xr');
+$('marker').onclick=()=>enter('marker');
+$('close').onclick=()=>session?.end();
+$('play').onclick=toggle;
+for(const id of ['marker','place','play'])$(id).disabled=false;
+let prev;
+function gesture(e){
+ const [a,b]=e.touches;
+ touching=Boolean(b);
+ if(!a){prev=null;return;}
+ const next={x:a.clientX,y:a.clientY,len:b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0,angle:b?Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX):0};
+ if(prev&&e.type==='touchmove'){
+  if(next.len&&prev.len){
+   model.scale.setScalar(T.MathUtils.clamp(model.scale.x*next.len/prev.len,.18,6));
+   model.rotation.y+=prev.angle-next.angle;
+  }else if(mode==='3d'&&!next.len){
+   model.rotation.y+=(next.x-prev.x)*.007;
+   model.rotation.x=T.MathUtils.clamp(model.rotation.x+(next.y-prev.y)*.006,-.65,.68);
+  }
+ }
+ prev=next;
+}
+for(const key of ['touchstart','touchmove','touchend','touchcancel'])document.addEventListener(key,gesture,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(mode==='marker')session?.end();}});
+addEventListener('pagehide',()=>session?.end());
+home();show(0);
