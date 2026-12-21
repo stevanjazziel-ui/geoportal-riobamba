@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riobamba | Población y revisión de derrumbes</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#12202a;color:#e5edf0}body{max-width:1140px;margin:0 auto;padding:28px 20px 60px}a{color:#91e3d2}h1{font-size:30px;margin:18px 0 8px}h2{font-size:21px;margin-top:32px}p{line-height:1.6;color:#c7d4dc}button,select{font:inherit;background:#213d49;color:#eff;border:1px solid #648d93;border-radius:5px;padding:9px 13px}button{cursor:pointer}button[aria-pressed=true]{background:#37665f;border-color:#a5e2cf}.row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.card{background:#1a303d;border:1px solid #365462;padding:15px;border-radius:8px}.card strong{font-size:24px;display:block;color:#a1e6d5}.scroll{overflow:auto;margin:12px 0;border:1px solid #365462;border-radius:6px;max-height:560px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid #324754;white-space:nowrap}th{position:sticky;top:0;background:#243b49}td:last-child{white-space:normal}small{color:#a9bdc6}.note{background:#203745;padding:12px;border-radius:6px}.status{color:#e8c38f}
+</style></head><body>
+<a href="./?v=22">← Volver a la simulación del piloto</a>
+<h1>Revisión de derrumbes y población potencialmente expuesta</h1>
+<p>Riobamba · piloto fotogramétrico · Censo de Población y Vivienda 2022</p>
+<div class="row" id="scenarios"><button data-case="bajo">Bajo</button><button data-case="medio">Medio</button><button data-case="fuerte" aria-pressed="true">Fuerte</button></div>
+<div class="cards" id="cards"></div>
+<p class="note">Las cifras reúnen a los residentes habituales de las manzanas con daños simulados. La ocupación de cada edificio, las personas lesionadas y las víctimas requieren datos adicionales. Los grupos de intensidad son acumulativos y sus cifras se superponen.</p>
+<h2>Población por rango etario</h2><div class="scroll"><table id="ages"></table></div>
+<h2>Registros por manzana censal</h2>
+<div class="row"><label>Umbral <select id="threshold"><option value="moderate">Moderado o mayor</option><option value="extensive">Extenso o mayor</option><option value="collapse">Colapso ilustrativo</option></select></label><a href="datos/poblacion-manzanas.csv" download>Descargar registros CSV</a></div>
+<div class="scroll"><table id="blocks"></table></div><p id="coverage"></p>
+<h2>Auditoría de los 11 casos originales del escenario fuerte</h2>
+<p>Las calles son referencias por proximidad. El material asignado es una hipótesis del modelo salvo evidencia estructural individual. Los casos duplicados se vinculan con la huella que gobierna la malla.</p>
+<div class="scroll"><table id="audit"></table></div>
+<p>Fuentes <a href="https://www.censoecuador.gob.ec/resultados-censo/">INEC CPV 2022</a>, inventario territorial local, catastro municipal, OpenStreetMap y <a href="https://www.fema.gov/sites/default/files/documents/fema_hazus-earthquake-model-technical-manual-6-1.pdf">HAZUS</a>.</p>
+<script type="module" src="poblacion.js?v=1"></script></body></html>
