@@ -25,7 +25,7 @@ export async function useXR(view,overlay,events){
   const space=await session.requestReferenceSpace('local');
   source=await session.requestHitTestSource({space:await session.requestReferenceSpace('viewer')});
   phase='graphics';
-  view.renderer.xr.setFramebufferScaleFactor(.75);
+  view.renderer.xr.setFramebufferScaleFactor(1);
   await view.renderer.xr.setSession(session);
   const model=view.setMode('xr');
   reticle=new T.Mesh(new T.RingGeometry(.045,.06,32).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x33dbb4,side:T.DoubleSide}));
@@ -84,7 +84,7 @@ async function markerLibrary(){
 }
 export async function useMarker(view,stage,events){
  const devices=navigator.mediaDevices;
- const stream=await devices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}}).catch(error=>{
+ const stream=await devices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}}).catch(error=>{
   if(!['OverconstrainedError','ConstraintNotSatisfiedError'].includes(error.name))throw error;
   return devices.getUserMedia({audio:false,video:true});
  });

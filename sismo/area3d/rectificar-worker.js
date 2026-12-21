@@ -28,7 +28,7 @@ function cross(a,b,c){
  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
  return [y*w-z*v,z*u-x*w,x*v-y*u];
 }
-function rectify(buffer,options,ref){
+export function rectify(buffer,options,ref){
  const {stride,three=false,offset=[0,0,0]}=options,a=new Float32Array(buffer),count=a.length/stride;
  const original=new Float32Array(count*3),edgeIds=new Uint32Array(count),moves=new Float32Array(count*2);
  const {west,north,width,height,grid,planes,rows}=ref;
