@@ -1,0 +1,13 @@
+html.ra, .ra body,.ra main,.ra .stage {position:fixed!important;inset:0!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;display:block!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#12222e!important}
+.ra header,.ra aside,.ra .stage>:not(#viewport,#loading,.transport,video,#ra-note),.ra .transport-bottom,.ra .transport-main>:not(#play){display:none!important}
+.ra #viewport,.ra video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover;background:transparent!important}
+.ra video{pointer-events:none}
+.ra #viewport{z-index:1;touch-action:none}
+.ra #viewport .cesium-widget,.ra #viewport canvas,.ra #viewport .cesium-viewer{background:transparent!important}
+.ra .transport,.ra .transport-main{display:block!important;margin:0!important;height:auto!important;width:auto!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important}
+.ra .transport{position:absolute!important;inset:auto auto calc(34px + env(safe-area-inset-bottom)) 50%!important;transform:translateX(-50%);z-index:8}
+.ra #play{width:max-content;min-width:154px;border-radius:40px;padding:0 24px;height:56px;background:#98f6df;color:#09232b;border:1px solid #fff9;box-shadow:0 6px 26px #0005;font:700 16px system-ui;touch-action:manipulation}
+.ra #play:disabled{opacity:.54}
+.ra #ra-note{position:absolute;z-index:9;left:50%;transform:translateX(-50%);top:calc(18px + env(safe-area-inset-top));width:max-content;max-width:88%;background:#0b1e2cdd;color:white;font:500 14px/1.5 system-ui;text-align:center;border-radius:16px;padding:10px 14px;pointer-events:none}
+.ra #loading{z-index:10}
+.ra #loading[hidden],.ra #ra-note:empty{display:none!important}
