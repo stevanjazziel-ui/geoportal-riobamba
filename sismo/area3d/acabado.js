@@ -27,7 +27,7 @@ export function photographicDetail(C,viewer,origin,quality){
   name:'riobamba_foto_detalle_v7',
   uniforms:{strength:()=>{
    const distance=C.Cartesian3.distance(viewer.camera.positionWC,origin);
-   return (quality()==='alto'?.70:.40)*Math.max(0,Math.min(1,(7500-distance)/3500));
+   return (quality()==='alto'?.46:.30)*Math.max(0,Math.min(1,(7500-distance)/3500));
   }},
   fragmentShader:`
   uniform sampler2D colorTexture;
@@ -66,13 +66,13 @@ let worker,requestId=0,cachePromise;
 const pending=new Map();
 export async function restoredTexture(id,blob){
  if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')return blob;
- const key=new URL('fotos-restauradas/'+id+'.jpg?v=8',location.href);
- cachePromise??=window.caches?.open('riobamba-fotografias-restauradas-v8').catch(()=>null)??Promise.resolve(null);
+ const key=new URL('fotos-restauradas/'+id+'.jpg?v=9',location.href);
+ cachePromise??=window.caches?.open('riobamba-fotografias-restauradas-v9').catch(()=>null)??Promise.resolve(null);
  const storage=await cachePromise;
  try{const saved=await storage?.match(key);if(saved)return await saved.blob();}catch(_){}
  try{
   if(!worker){
-   worker=new Worker(new URL('./foto-worker.js?v=1',import.meta.url));
+   worker=new Worker(new URL('./foto-worker.js?v=2',import.meta.url));
    worker.onmessage=({data})=>{
     const task=pending.get(data.id);if(!task)return;
     pending.delete(data.id);clearTimeout(task.timer);task.resolve(data.blob??task.original);

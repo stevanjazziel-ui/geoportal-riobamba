@@ -23,11 +23,11 @@ self.onmessage=async event=>{
    // Suppress JPEG noise and avoid sharpening already hard silhouettes.
    const gain=Math.min(1,Math.max(0,(contrast-1.8)/5))*Math.max(0,1-Math.max(0,contrast-32)/42);
    const shadow=4.5*Math.sin(Math.PI*l/255)*(1-l/255);
-   const delta=Math.max(-12,Math.min(12,detail*1.15*gain))+shadow;
+   const delta=Math.max(-12,Math.min(12,detail*.82*gain))+shadow;
    for(let c=0;c<3;c++)pixels[k+c]=Math.round(Math.max(0,Math.min(255,pixels[k+c]+delta)));
   }
   ctx.putImageData(image,0,0);
-  const restored=await canvas.convertToBlob({type:'image/jpeg',quality:.93});
+  const restored=await canvas.convertToBlob({type:'image/jpeg',quality:.98});
   self.postMessage({id,blob:restored});
  }catch(error){self.postMessage({id,error:String(error)});}
 };

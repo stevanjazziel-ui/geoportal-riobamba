@@ -24,6 +24,7 @@ const displacement=`
    center.xy+=vec2(.82,-.56)*fall*(piece+1.0)*(spread*1.9+zoom*.42);
    vsOutput.positionMC=center+rel;
    vsOutput.positionMC.z=max(.035,vsOutput.positionMC.z);
+   vsOutput.positionMC.xy+=u_roofShift*clamp(p.z/max(.1,u_height),0.0,1.0)*(1.0-fall);
    v_impact=smoothstep(.44,.97,fall);
   }else{
    float elapsed=u_age-.18*mod(piece,5.0);
@@ -43,6 +44,7 @@ const displacement=`
    vsOutput.positionMC.z=max(.045,vsOutput.positionMC.z);
    v_impact=smoothstep(flight*.62,flight+.20,age);
   }
+  vsOutput.positionMC.xy+=u_siteShift;
  }
 `;
 const surface=`
@@ -84,6 +86,9 @@ export class PanoramaCollapse {
    lightingModel:C.LightingModel.UNLIT,
    varyings:{v_visible:C.VaryingType.FLOAT,v_rubble:C.VaryingType.FLOAT,v_impact:C.VaryingType.FLOAT},
    uniforms:{
+    u_height:{type:C.UniformType.FLOAT,value:1},
+    u_siteShift:{type:C.UniformType.VEC2,value:new C.Cartesian2()},
+    u_roofShift:{type:C.UniformType.VEC2,value:new C.Cartesian2()},
     u_age:{type:C.UniformType.FLOAT,value:-1},
     u_scale:{type:C.UniformType.FLOAT,value:1},
     u_spread:{type:C.UniformType.FLOAT,value:1},
@@ -116,7 +121,7 @@ export class PanoramaCollapse {
    return age>=-.85&&age<4.45&&this.models.get(id)?.model?.show;
   });
  }
- update(time,matrix,enabled,showDebris,wholePilot){
+ update(time,matrix,enabled,showDebris,wholePilot,motionAt){
   const C=this.C,covered=[];
   for(const [id,,,,full,,family,east,north,base,height] of this.sites){
    const entry=this.models.get(id);
@@ -130,6 +135,10 @@ export class PanoramaCollapse {
    if(!model.show)continue;
    covered.push(id);
    model.modelMatrix=C.Matrix4.multiplyByTranslation(matrix,new C.Cartesian3(east,north,base),new C.Matrix4());
+   const motion=motionAt(id);
+   shader.setUniform('u_siteShift',motion.ground);
+   shader.setUniform('u_roofShift',motion.roof);
+   shader.setUniform('u_height',height);
    shader.setUniform('u_age',age);
    // Use CSS pixels so a high-DPI screen does not make the animation appear smaller.
    const fovy=this.viewer.camera.frustum.fovy??.76;
