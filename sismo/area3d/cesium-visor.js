@@ -122,7 +122,7 @@ function updatePanorama(damageTime){
  shader.setUniform('u_panorama_mask',textureUniform(mask,2048,siteRows));
 }
 async function loadDestruction(){
- const [meta,pieces]=await Promise.all([fetch('datos/destruccion/eventos.json?v=2'),fetch('datos/destruccion/piezas.bin.gz?v=2')]);
+ const [meta,pieces]=await Promise.all([fetch('datos/destruccion/eventos.json?v=3'),fetch('datos/destruccion/piezas.bin.gz?v=3')]);
  if(!meta.ok||!pieces.ok)throw Error('Faltan las piezas de destrucción preparada.');
  destruction=await meta.json();
  const bytes=await pieces.arrayBuffer(),compressed=new Uint8Array(bytes);
@@ -135,8 +135,8 @@ function encodePieces(buffer,start){
  for(let i=0;i<values.length;i+=48){
   const piece=start+i/48;
   for(let k=i;k<i+48;k+=8){
-   if(values[k+7]===9895){
-    const row=inferredMesh.rows[9895-catalog.parcels.length],floors=Math.floor(row[0]/3)+1;
+   if(inferredMesh.revision_estructural?.[values[k+7]]){
+    const row=inferredMesh.rows[values[k+7]-catalog.parcels.length],floors=Math.floor(row[0]/3)+1;
     values[k+5]=row[0];values[k+6]=Math.max(0,Math.min(floors,(values[k+2]-row[1])/row[2]*floors));
    }
    values[k+5]=PIECE_MARKER+piece*32+values[k+5];
@@ -147,7 +147,7 @@ function encodePieces(buffer,start){
 let roofReferenceCoverage=0;
 async function loadInferredMesh(){
  const [meta,grid,types,edge,planes,fringe,coverage,facade,allFacades,roofReference]=await Promise.all([
-  fetch('datos/huellas-piloto-v3.json?v=3'),fetch('datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3'),
+  fetch('datos/huellas-piloto-v3.json?v=4'),fetch('datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3'),
   fetch('datos/fachadas-rectificadas.grid.gz?v=1'),fetch('datos/fachadas-rectificadas.json?v=1'),fetch('datos/huellas-borde.grid.gz?v=1'),fetch('datos/cobertura-mejorada.json?v=3'),
   fetch('datos/frentes-cordovez/referencia.json?v=1'),fetch('datos/frentes-piloto/manifest.json?v=1'),
   fetch('datos/cubiertas-piloto.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null)
@@ -367,7 +367,7 @@ async function loadReconstructedFacade(){
 async function loadRubble(){
  let model;
  try{
-  model=await C.Model.fromGltfAsync({url:new URL('datos/destruccion/escombros.gltf?v=2',location.href).href,modelMatrix:movingMatrix,customShader:shader,upAxis:C.Axis.Z,forwardAxis:C.Axis.X,allowPicking:false,cull:true,incrementallyLoadTextures:false});
+  model=await C.Model.fromGltfAsync({url:new URL('datos/destruccion/escombros.gltf?v=3',location.href).href,modelMatrix:movingMatrix,customShader:shader,upAxis:C.Axis.Z,forwardAxis:C.Axis.X,allowPicking:false,cull:true,incrementallyLoadTextures:false});
   viewer.scene.primitives.add(model);rubbleModel=model;
  }catch(_){if(model)viewer.scene.primitives.remove(model);}
 }
@@ -583,7 +583,7 @@ async function loadTile(id){
   const [geometry,photo]=await Promise.all([
    bufferResponse.arrayBuffer().then(buffer=>{
     const assigned=assignInferredMotion(buffer,structureIds);
-    const key=(roofReferenceCoverage?'sector-revision3-':'sector-sin-cubiertas-revision3-')+(nearFacade?(reconstructedFacade?'frentes-v1-':'sin-frentes-'):'')+id;
+    const key=(roofReferenceCoverage?'sector-revision4-':'sector-sin-cubiertas-revision4-')+(nearFacade?(reconstructedFacade?'frentes-v1-':'sin-frentes-'):'')+id;
     const [targetEast,targetNorth]=orangeRoofView.center;
     const orangeRoof=Math.hypot(east-targetEast,-south-targetNorth)<node.radius+13;
     return rectifyMesh(key,nearFacade?removeReplacedFacade(assigned):assigned,{stride:8,orangeRoof});
