@@ -7,7 +7,7 @@ function table(id,headers,rows){
  const body=t.createTBody();
  for(const values of rows){const row=body.insertRow();for(const value of values){const cell=row.insertCell();if(value instanceof Node)cell.append(value);else cell.textContent=value;}}
 }
-const report=await fetch('datos/revision-derrumbes-poblacion.json?v=mw657280').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
+const report=await fetch('datos/revision-derrumbes-poblacion.json?v=hist1797a').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
 const labels=['Moderado o mayor','Extenso o mayor','Colapso ilustrativo'];
 const keys=['moderate_or_more','extensive_or_more','collapse'];
 let scenario=new URLSearchParams(location.search).get('escenario')??'fuerte';

@@ -21,6 +21,7 @@ const shader = new THREE.ShaderMaterial({
   },
   vertexShader: `
     attribute vec4 profile;
+    attribute float pga1797;
     attribute vec4 face;
     attribute vec4 typology;
     attribute vec2 buildingSite;
@@ -43,7 +44,7 @@ const shader = new THREE.ShaderMaterial({
     }
     void main(){
       int group=int(profile.x+.5);
-      float pga=scenario==0?profile.y:scenario==1?profile.z:profile.w;
+      float pga=scenario==0?profile.y:scenario==1?profile.z:scenario==2?profile.w:pga1797;
       float row=float(group*24)+(face.w-1.0)*3.0+typology.x+.5;
       vec4 response=texture2D(floorFrame,vec2((uv.y/3.0+.5)/9.0,row/72.0));
       vec2 relative=response.xy;
@@ -179,7 +180,7 @@ function pairs(flat){
   return points;
 }
 
-function addBuildings(scene, buildings,terrain,allowed){
+function addBuildings(scene, buildings,terrain,allowed,pga1797){
   const bins=new Map();
   for(const [id,building] of buildings.entries()){
     if(allowed&&!allowed.has(id))continue;
@@ -189,11 +190,11 @@ function addBuildings(scene, buildings,terrain,allowed){
     bins.get(key).push([id,building]);
   }
   for(const batch of bins.values()){
-    const positions=[], profiles=[], faces=[], typologies=[], sites=[], uv=[], indices=[];
+    const positions=[], historical=[], profiles=[], faces=[], typologies=[], sites=[], uv=[], indices=[];
     function vertex(point,height,input,lighting,wall,shade,floors,base,kind,site,u=0){
       const elevation=height===0?terrainHeight(terrain,point.x,-point.y)-.25:base;
       positions.push(point.x,height*site[0]+elevation,-point.y);
-      profiles.push(...input);
+      profiles.push(...input);historical.push(pga1797[site[1]]);
       faces.push(lighting,wall,shade,floors);
       typologies.push(...kind);
       sites.push(...site);
@@ -229,6 +230,7 @@ function addBuildings(scene, buildings,terrain,allowed){
     }
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('pga1797',new THREE.Float32BufferAttribute(historical,1));
     geo.setAttribute('profile',new THREE.Float32BufferAttribute(profiles,4));
     geo.setAttribute('face',new THREE.Float32BufferAttribute(faces,4));
     geo.setAttribute('typology',new THREE.Float32BufferAttribute(typologies,4));
@@ -242,7 +244,7 @@ function addBuildings(scene, buildings,terrain,allowed){
 
 async function asset(file){
   const version={relieve:'3','huellas-tipologias':'3',tipologias:'3'}[file]??'2';
-  const response=await fetch('datos/'+file+'.json?v=mw657280-'+version);
+  const response=await fetch('datos/'+file+'.json?v=hist1797a-'+version);
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
@@ -270,7 +272,7 @@ function addRoads(scene, roads,terrain){
 
 async function loadCase(id){
   const [record, response, failures]=await Promise.all([
-    asset(id),fetch('datos/'+id+'-tipos.bin?v=mw657280'),fetch('datos/'+id+'-fallas.bin?v=mw657280')
+    asset(id),fetch('datos/'+id+'-tipos.bin?v=hist1797a'),fetch('datos/'+id+'-fallas.bin?v=hist1797a')
   ]);
   if(!response.ok||!failures.ok)throw Error('Faltan datos del escenario '+id);
   const [bank,events]=await Promise.all([response.arrayBuffer(),failures.arrayBuffer()]);
@@ -278,7 +280,7 @@ async function loadCase(id){
 }
 
 async function main(){
-  const startCase=new URLSearchParams(location.search).get('destruccion')==='fuerte'?'fuerte':'medio';
+  const startCase=new URLSearchParams(location.search).get('escenario')==='historico'?'historico':new URLSearchParams(location.search).get('destruccion')==='fuerte'?'fuerte':'medio';
   const [data, source, firstCase, context, terrain, types, destruction]=await Promise.all([
     asset('huellas-tipologias'),asset('alturas'),loadCase(startCase),asset('contexto'),
     asset('relieve'),asset('tipologias'),asset('destruccion')
@@ -290,7 +292,7 @@ async function main(){
   if(subset){
     document.title=document.querySelector('h1').textContent='Riobamba · Plataformas K y Ñ';
     const pilotLink=document.querySelector('a[href="../area3d/"]');
-    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn39';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
+    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn40';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
     data.outline=subset.platforms.map(p=>p.ring);
     context.roads=subset.roads;
     context.focus=subset.platforms[0].center;
@@ -368,7 +370,7 @@ async function main(){
   background();
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
-  addBuildings(scene,data.buildings,terrain,allowed);
+  addBuildings(scene,data.buildings,terrain,allowed,data.pga1797);
   const renderDebris=createDebris(scene,(x,z)=>terrainHeight(terrain,x,z));
   const locations=el('evidence-location');
   const damageLabels=['Bajo el primer umbral','Leve','Moderado','Extenso','Completo'];
@@ -382,7 +384,7 @@ async function main(){
     link.href=ref.source;
     const levels=ref.scenario_damage;
     el('evidence-note').textContent=ref.description+(levels?
-      ` Daño simulado al final de cada escenario. Bajo: ${damageLabels[levels.bajo]}. Medio: ${damageLabels[levels.medio]}. Alto: ${damageLabels[levels.fuerte]}.`:'');
+      ` Daño simulado al final de cada escenario. Bajo: ${damageLabels[levels.bajo]}. Medio: ${damageLabels[levels.medio]}. Alto: ${damageLabels[levels.fuerte]}. Histórico 1797: ${damageLabels[levels.historico]}.`:'');
   }
   locations.onchange=showEvidence;
   el('display').onchange=()=>{
@@ -414,7 +416,7 @@ async function main(){
   el('overview').onclick=overview;el('detail').onclick=detail;
   let active=firstCase,t=0,duration=0,playing=false,last=0,pending=0;
   const cache=new Map([[startCase,firstCase]]);
-  const ids=['bajo','medio','fuerte'];
+  const ids=['bajo','medio','fuerte','historico'];
   const count=(allowed?.size??source.count).toLocaleString('es-EC');
   const failureRows=Math.ceil(data.buildings.length/failureWidth);
   const failureTexture=new THREE.DataTexture(new Float32Array(failureWidth*failureRows*4),failureWidth,failureRows,THREE.RGBAFormat,THREE.FloatType);
@@ -484,7 +486,7 @@ async function main(){
     shader.uniforms.scenario.value=ids.indexOf(id);
     el('time').max=duration;
     document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===id)));
-    status.textContent=count+(subset?' huellas en K y Ñ · Mw ':' huellas en el área urbana · Mw ')+record.mw.toFixed(1)+' hipotético.';
+    status.textContent=count+(subset?' huellas en K y Ñ · Mw ':' huellas en el área urbana · Mw ')+record.mw.toFixed(1).replace('.',',')+(id==='historico'?' · Reconstrucción de 1797 sobre la ciudad actual.':' hipotético.');
     const totals=types.final_counts_by_family[id];
     const names=['Mampostería','Hormigón','Acero'];
     el('damage-totals').textContent='Huellas sobre el primer umbral al finalizar · '+totals.map((values,i)=>names[i]+' '+number.format(values.slice(1).reduce((a,b)=>a+b,0))).join(' · ')+'.';

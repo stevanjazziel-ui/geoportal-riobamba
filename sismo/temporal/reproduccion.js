@@ -24,7 +24,7 @@ class ReferencePlayback{
       this.syncReady();this.render();
     }catch(err){this.el('temporal-status').textContent='Reproducción no disponible: '+err.message;}
   }
-  syncReady(){const ready=Boolean(this.record&&this.reference);for(const id of ['temporal-play','temporal-map-play','temporal-reset','temporal-map-reset','temporal-time','temporal-map-time','temporal-download','temporal-speed'])this.el(id).disabled=!ready;this.el('temporal-map-bar').hidden=!ready;this.el('temporal-status').textContent=ready?'Demostración lista · no simula la propagación del sismo.':'Selecciona uno de los tres escenarios para activar la referencia temporal.';}
+  syncReady(){const ready=Boolean(this.record&&this.reference);for(const id of ['temporal-play','temporal-map-play','temporal-reset','temporal-map-reset','temporal-time','temporal-map-time','temporal-download','temporal-speed'])this.el(id).disabled=!ready;this.el('temporal-map-bar').hidden=!ready;this.el('temporal-status').textContent=ready?'Demostración lista · no simula la propagación del sismo.':'Selecciona uno de los cuatro escenarios para activar la referencia temporal.';}
   setScenario(data){
     this.clear();this.context={id:data.scenario.id,title:data.scenario.title,method:data.scenario.method,hypothetical:true};
     const index=Math.floor(data.features.length/2),f=data.features[index];

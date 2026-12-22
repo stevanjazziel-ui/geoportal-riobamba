@@ -1,7 +1,7 @@
-const reportURL=new URL('./datos/revision-derrumbes-poblacion.json?v=mw657280',import.meta.url);
+const reportURL=new URL('./datos/revision-derrumbes-poblacion.json?v=hist1797a',import.meta.url);
 const fmt=new Intl.NumberFormat('es-EC');
 const number=v=>v==null?'Sin dato':fmt.format(v);
-const names={bajo:'Bajo · Mw 6,5',medio:'Medio · Mw 7,2',fuerte:'Alto · Mw 8,0'};
+const names={bajo:'Bajo · Mw 6,5',medio:'Medio · Mw 7,2',fuerte:'Alto · Mw 8,0',historico:'Histórico 1797 · Mw 7,6'};
 const keys={moderate:'moderate_or_more',extensive:'extensive_or_more',collapse:'collapse'};
 class PilotPopulation extends HTMLElement {
  static observedAttributes=['escenario'];

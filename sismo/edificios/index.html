@@ -18,13 +18,13 @@ button[aria-pressed=true],#play{background:#9cdecd;color:#102c32}button:disabled
 input[type=range]{width:100%}#labels{position:absolute;left:12px;right:12px;bottom:12px;pointer-events:none;color:white;text-shadow:0 1px 2px black}
 .key{display:inline-flex;align-items:center;gap:5px;margin-right:10px}.key i{width:12px;height:12px;border-radius:3px}
 @media(max-width:700px){main{flex-direction:column}aside{width:auto;max-height:39vh}header{font-size:.78rem}}
-</style>
+#cases .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}</style>
 <body>
 <header><h1>Riobamba · Edificios en movimiento</h1><nav><a href="../">Mapa de sacudida</a><a href="../area3d/">Piloto con texturas</a></nav></header>
 <main>
 <aside>
  <fieldset id="cases"><legend>Escenario</legend><div class="row">
-  <button data-case="bajo" aria-pressed="false">Bajo · 6,5</button><button data-case="medio" aria-pressed="true">Medio · 7,2</button><button data-case="fuerte" aria-pressed="false">Alto · 8,0</button>
+  <button data-case="bajo" aria-pressed="false">Bajo · 6,5</button><button data-case="medio" aria-pressed="true">Medio · 7,2</button><button data-case="fuerte" aria-pressed="false">Alto · 8,0</button><button data-case="historico" aria-pressed="false">1797 · Mw 7,6</button>
  </div></fieldset>
  <div class="row"><button id="play" disabled>▶ Ver sismo</button><button id="reset" disabled>Reiniciar</button></div>
  <label for="time">Tiempo <output id="clock">0,00 s</output></label>
@@ -46,6 +46,6 @@ input[type=range]{width:100%}#labels{position:absolute;left:12px;right:12px;bott
 </aside>
 <div id="view" aria-label="Vista tridimensional del área urbana"><div id="labels">Arrastra para girar · rueda para acercar<br><small id="imagery-info"></small></div></div>
 </main>
-<script type="module" src="urbano.js?v=plataformas11"></script>
+<script type="module" src="urbano.js?v=plataformas12"></script>
 </body>
 </html>

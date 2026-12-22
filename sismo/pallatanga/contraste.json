@@ -1,0 +1,122 @@
+{
+  "sensitivity": [
+    {
+      "hipotesis": "N30°E · 150 km",
+      "mw": 7.6,
+      "rjb_km": 4.680442802798776,
+      "pga_g": 0.4396953667416889
+    },
+    {
+      "hipotesis": "N30°E · 110 km",
+      "mw": 7.6,
+      "rjb_km": 4.67533412426648,
+      "pga_g": 0.43979343680643157
+    },
+    {
+      "hipotesis": "N40°E · 150 km",
+      "mw": 7.6,
+      "rjb_km": 7.916755581929242,
+      "pga_g": 0.3835153154831403
+    },
+    {
+      "hipotesis": "N30°E · 150 km",
+      "mw": 7.5,
+      "rjb_km": 4.680442802798776,
+      "pga_g": 0.4341087374935867
+    },
+    {
+      "hipotesis": "N30°E · 150 km",
+      "mw": 7.9,
+      "rjb_km": 4.680442802798776,
+      "pga_g": 0.4568225836442818
+    },
+    {
+      "hipotesis": "Solo trazas verticales GEM/SARA de Pallatanga",
+      "mw": 7.6,
+      "rjb_km": 11.149330476032164,
+      "pga_g": 0.3405115953425784
+    }
+  ],
+  "gem_source": "https://github.com/GEMScienceTools/gem-global-active-faults",
+  "sha256": "603513086b4693de6008e3444959995c34683b30dac291856340522a76d8505e",
+  "gem_license": "CC BY-SA 4.0",
+  "distances": {
+    "original": {
+      "distance_km": 7.84546172365067,
+      "segment": "SA_383"
+    },
+    "macro": {
+      "distance_km": 13.648645894065671,
+      "segment": "SA_371"
+    },
+    "reference": {
+      "distance_km": 5.422082391659834,
+      "segment": "SA_371"
+    }
+  },
+  "segments": [
+    {
+      "id": "SA_335",
+      "dip": "(90,,)",
+      "mechanism": "Dextral",
+      "lower": "(28.0,,)",
+      "length_km": 33.61062649864169
+    },
+    {
+      "id": "SA_336",
+      "dip": "(90,,)",
+      "mechanism": "Dextral",
+      "lower": "(28.0,,)",
+      "length_km": 17.661930968396167
+    },
+    {
+      "id": "SA_350",
+      "dip": "(45,,)",
+      "mechanism": "Dextral-Reverse",
+      "lower": "(28.0,,)",
+      "length_km": 15.213616081110715
+    },
+    {
+      "id": "SA_351",
+      "dip": "(90,,)",
+      "mechanism": "Dextral",
+      "lower": "(28.0,,)",
+      "length_km": 24.177267798528668
+    },
+    {
+      "id": "SA_352",
+      "dip": "(90,,)",
+      "mechanism": "Dextral",
+      "lower": "(28.0,,)",
+      "length_km": 18.337186586295953
+    },
+    {
+      "id": "SA_370",
+      "dip": "(72.0,,)",
+      "mechanism": "Reverse-Strike-Slip",
+      "lower": "(28.0,,)",
+      "length_km": 12.007844018976446
+    },
+    {
+      "id": "SA_371",
+      "dip": "(45,,)",
+      "mechanism": "Reverse-Strike-Slip",
+      "lower": "(28.0,,)",
+      "length_km": 13.047081537743194
+    },
+    {
+      "id": "SA_382",
+      "dip": "(90,,)",
+      "mechanism": "Strike-Slip",
+      "lower": "(28.0,,)",
+      "length_km": 9.603059733768282
+    },
+    {
+      "id": "SA_383",
+      "dip": "(90,,)",
+      "mechanism": "Dextral",
+      "lower": "(28.0,,)",
+      "length_km": 10.28317530964459
+    }
+  ]
+}
