@@ -7,7 +7,7 @@ function table(id,headers,rows){
  const body=t.createTBody();
  for(const values of rows){const row=body.insertRow();for(const value of values){const cell=row.insertCell();if(value instanceof Node)cell.append(value);else cell.textContent=value;}}
 }
-const report=await fetch('datos/revision-derrumbes-poblacion.json?v=2').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
+const report=await fetch('datos/revision-derrumbes-poblacion.json?v=mw657280').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
 const labels=['Moderado o mayor','Extenso o mayor','Colapso ilustrativo'];
 const keys=['moderate_or_more','extensive_or_more','collapse'];
 let scenario=new URLSearchParams(location.search).get('escenario')??'fuerte';
@@ -31,7 +31,7 @@ function render(){
  $('coverage').textContent=n(current.unmatched)+' registros de daño sin asignación censal inequívoca.';
 }
 function buildingLink(r){const link=document.createElement('a');link.href='./?escenario=fuerte&huella='+r.canonical+'&v=23';link.textContent=String(r.canonical);return link;}
-table('audit',['ID original','Vías próximas','Huella vigente','Pisos anteriores','Pisos revisados','Altura malla (m)','Tipología estimada','Pisos catastrales','Derrumbe fuerte','Estado'],report.audit.map(r=>[r.id,r.streets.join(' / '),buildingLink(r),r.floors_before,r.floors_after,n(r.observed_height),r.family,r.cadastral.map(c=>c.pisos).filter(Boolean).join(', ')||'Sin dato',r.complete_after?'Sí, ilustrativo':'Sin derrumbe completo',r.status]));
+table('audit',['ID original','Vías próximas','Huella vigente','Pisos anteriores','Pisos revisados','Altura malla (m)','Tipología estimada','Pisos catastrales','Derrumbe en Alto','Estado'],report.audit.map(r=>[r.id,r.streets.join(' / '),buildingLink(r),r.floors_before,r.floors_after,n(r.observed_height),r.family,r.cadastral.map(c=>c.pisos).filter(Boolean).join(', ')||'Sin dato',r.complete_after?'Sí, ilustrativo':'Sin derrumbe completo',r.status]));
 $('scenarios').addEventListener('click',e=>{if(e.target.dataset.case){scenario=e.target.dataset.case;render();}});
 $('threshold').onchange=render;
 render();

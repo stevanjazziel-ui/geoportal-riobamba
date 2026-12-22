@@ -242,7 +242,7 @@ function addBuildings(scene, buildings,terrain,allowed){
 
 async function asset(file){
   const version={relieve:'3','huellas-tipologias':'3',tipologias:'3'}[file]??'2';
-  const response=await fetch('datos/'+file+'.json?v='+version);
+  const response=await fetch('datos/'+file+'.json?v=mw657280-'+version);
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
@@ -270,7 +270,7 @@ function addRoads(scene, roads,terrain){
 
 async function loadCase(id){
   const [record, response, failures]=await Promise.all([
-    asset(id),fetch('datos/'+id+'-tipos.bin?v=1'),fetch('datos/'+id+'-fallas.bin?v=1')
+    asset(id),fetch('datos/'+id+'-tipos.bin?v=mw657280'),fetch('datos/'+id+'-fallas.bin?v=mw657280')
   ]);
   if(!response.ok||!failures.ok)throw Error('Faltan datos del escenario '+id);
   const [bank,events]=await Promise.all([response.arrayBuffer(),failures.arrayBuffer()]);
@@ -290,7 +290,7 @@ async function main(){
   if(subset){
     document.title=document.querySelector('h1').textContent='Riobamba · Plataformas K y Ñ';
     const pilotLink=document.querySelector('a[href="../area3d/"]');
-    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn38';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
+    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn39';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
     data.outline=subset.platforms.map(p=>p.ring);
     context.roads=subset.roads;
     context.focus=subset.platforms[0].center;
@@ -382,7 +382,7 @@ async function main(){
     link.href=ref.source;
     const levels=ref.scenario_damage;
     el('evidence-note').textContent=ref.description+(levels?
-      ` Daño simulado al final de cada escenario. Bajo: ${damageLabels[levels.bajo]}. Medio: ${damageLabels[levels.medio]}. Fuerte: ${damageLabels[levels.fuerte]}.`:'');
+      ` Daño simulado al final de cada escenario. Bajo: ${damageLabels[levels.bajo]}. Medio: ${damageLabels[levels.medio]}. Alto: ${damageLabels[levels.fuerte]}.`:'');
   }
   locations.onchange=showEvidence;
   el('display').onchange=()=>{

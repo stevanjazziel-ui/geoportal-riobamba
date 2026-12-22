@@ -23,7 +23,7 @@ const facadeAlignment=pilotData('datos/alineacion-piloto28.json').then(r=>{
 const mobileAR=document.documentElement.classList.contains('ra');
 let startAR;
 import {assignInferredMotion,floorLevel} from './movimiento-malla.js?v=2';
-import {dataResponse} from '../datos-web.js?v=sectores2';
+import {dataResponse} from '../datos-web.js?v=mw657280';
 import {photoFilter,photographicDetail,restoredTexture} from './acabado.js?v=9';
 import {initializeRectification,rectifyMesh} from './rectificar.js?v=fachadas-y-cubiertas3';
 import {PIECE_MARKER,failureShader} from './destruccion-shader.js?v=1';
@@ -173,7 +173,7 @@ async function prepareAnchors(){
  kn.anchors=anchors;
 }
 async function loadDestruction(){
- const [meta,pieces]=await Promise.all([pilotData('datos/destruccion/eventos.json?v=4'),pilotData('datos/destruccion/piezas.bin.gz?v=3')]);
+ const [meta,pieces]=await Promise.all([pilotData('datos/destruccion/eventos.json?v=mw657280'),pilotData('datos/destruccion/piezas.bin.gz?v=mw657280')]);
  if(!meta.ok||!pieces.ok)throw Error('Faltan las piezas de destrucción preparada.');
  destruction=await meta.json();
  if(kn)for(const c of Object.values(destruction.cases))c.events=c.events.filter(e=>kn.inside(e[7],e[8]));
@@ -199,7 +199,7 @@ function encodePieces(buffer,start){
 let roofReferenceCoverage=0;
 async function loadInferredMesh(){
  const [meta,grid,types,edge,planes,fringe,coverage,facade,allFacades,roofReference]=await Promise.all([
-  pilotData('datos/huellas-piloto-v3.json?v=5'),pilotData('datos/huellas-piloto.grid.gz?v=2'),pilotData('../edificios/datos/tipologias.json?v=3'),
+  pilotData('datos/huellas-piloto-v3.json?v=mw657280'),pilotData('datos/huellas-piloto.grid.gz?v=2'),pilotData('../edificios/datos/tipologias.json?v=mw657280'),
   pilotData('datos/fachadas-rectificadas.grid.gz?v=1'),pilotData('datos/fachadas-rectificadas.json?v=1'),pilotData('datos/huellas-borde.grid.gz?v=1'),pilotData('datos/cobertura-mejorada.json?v=6'),
   pilotData('datos/frentes-cordovez/referencia.json?v=1'),pilotData('datos/frentes-piloto/manifest.json?v=1'),
   pilotData('datos/cubiertas-piloto.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null)
@@ -459,7 +459,7 @@ async function loadReconstructedFacade(){
 async function loadRubble(){
  let model;
  try{
-  model=await C.Model.fromGltfAsync({url:new URL('datos/destruccion/escombros.gltf?v=3',location.href).href,modelMatrix:movingMatrix,customShader:shader,upAxis:C.Axis.Z,forwardAxis:C.Axis.X,allowPicking:false,cull:true,incrementallyLoadTextures:false});
+  model=await C.Model.fromGltfAsync({url:new URL('datos/destruccion/escombros.gltf?v=mw657280',location.href).href,modelMatrix:movingMatrix,customShader:shader,upAxis:C.Axis.Z,forwardAxis:C.Axis.X,allowPicking:false,cull:true,incrementallyLoadTextures:false});
   viewer.scene.primitives.add(model);rubbleModel=model;
  }catch(_){if(model)viewer.scene.primitives.remove(model);}
 }
@@ -568,7 +568,7 @@ function update(){if(!viewer||!scenario)return;ground=groundUnit().map(v=>v*scen
 function pause(){overviewPending=false;playing=false;$('play').textContent='▶ Ver sismo';$('play').setAttribute('aria-pressed','false');if(viewer&&shader)update();}
 function play(){endFirstView();panoramaSlow=false;overviewPending=false;demoPending=false;destructionFocus=null;$('damage-final').checked=false;lastSummary=-1;if(time>=motion.duration_s)time=0;playing=true;last=performance.now();$('play').textContent='Ⅱ Pausar';$('play').setAttribute('aria-pressed','true');$('status').textContent='Grietas, desprendimientos y fallas visuales durante la sacudida';}
 const knOptions=new URLSearchParams(location.search);
-const firstCase=mobileAR||knOptions.get('destruccion')==='fuerte'?'fuerte':
+const firstCase=knOptions.get('escenario')==='alto'||mobileAR||knOptions.get('destruccion')==='fuerte'?'fuerte':
  (['bajo','medio','fuerte'].includes(knOptions.get('escenario'))?knOptions.get('escenario'):'medio');
 const caseTasks=new Map();
 let caseRequest=0;
@@ -603,7 +603,7 @@ async function chooseCase(id){
  loadCase(id);
  return true;
 }
-function loadCase(id){document.querySelector('poblacion-piloto')?.setAttribute('escenario',id);destructionFocus=null;collapseTourIndex=-1;$('scenario-collapse').textContent='Ver derrumbes del escenario';collapseDemo=-1;demonstration=null;demoPending=false;pause();scenario=motion.scenarios.find(s=>s.id===id);caseDamage=damage.cases.find(s=>s.id===id);shader.setUniform('u_damage',textureUniform(damageAtlases[id],motion.samples,damageRows));shader.setUniform('u_sites',siteTexture(id));shader.setUniform('u_fallback_drift',inferredDriftTexture(id));shader.setUniform('u_fallback_limits',inferredLimitsTexture(id));shader.setUniform('u_collapse',collapseTexture(id));shader.setUniform('u_failure',failureTexture(id));damageOverview.setEvents(destruction.cases[id].events.filter(event=>event[0]>=catalog.parcels.length));panoramaCollapse.setEvents(destruction.cases[id].events,catalog.parcels.length);shader.setUniform('u_response',responseTexture(id));shader.setUniform('u_ground_records',groundTexture(id));shader.setUniform('u_reference_group',groupAt(-1,id));time=0;lastSummary=-1;for(const b of document.querySelectorAll('#scenarios button'))b.setAttribute('aria-pressed',String(b.dataset.id===id));$('case-info').textContent='Mw '+scenario.mw.toFixed(1)+' hipotético · PGA de referencia '+scenario.pga_g.toFixed(3)+' g · '+(scenario.soil_description??(scenario.soil_profile?'Suelo '+scenario.soil_profile+' · Vs30 '+scenario.vs30_m_s+' m/s estimado.':''));$('status').textContent='Daño condicional · perfiles originales y estimados';update();}
+function loadCase(id){document.querySelector('poblacion-piloto')?.setAttribute('escenario',id);destructionFocus=null;collapseTourIndex=-1;$('scenario-collapse').textContent='Ver derrumbes del escenario';collapseDemo=-1;demonstration=null;demoPending=false;pause();scenario=motion.scenarios.find(s=>s.id===id);caseDamage=damage.cases.find(s=>s.id===id);shader.setUniform('u_damage',textureUniform(damageAtlases[id],motion.samples,damageRows));shader.setUniform('u_sites',siteTexture(id));shader.setUniform('u_fallback_drift',inferredDriftTexture(id));shader.setUniform('u_fallback_limits',inferredLimitsTexture(id));shader.setUniform('u_collapse',collapseTexture(id));shader.setUniform('u_failure',failureTexture(id));damageOverview.setEvents(destruction.cases[id].events.filter(event=>event[0]>=catalog.parcels.length));panoramaCollapse.setEvents(destruction.cases[id].events,catalog.parcels.length);shader.setUniform('u_response',responseTexture(id));shader.setUniform('u_ground_records',groundTexture(id));shader.setUniform('u_reference_group',groupAt(-1,id));time=0;lastSummary=-1;for(const b of document.querySelectorAll('#scenarios button'))b.setAttribute('aria-pressed',String(b.dataset.id===id));$('case-info').textContent='Mw '+scenario.mw.toFixed(1).replace('.',',')+' hipotético · PGA de referencia '+scenario.pga_g.toFixed(3)+' g · '+(scenario.soil_description??(scenario.soil_profile?'Suelo '+scenario.soil_profile+' · Vs30 '+scenario.vs30_m_s+' m/s estimado.':''));$('status').textContent='Daño condicional · perfiles originales y estimados';update();}
 function updateDamageUI(){const idx=$('damage-final').checked?motion.samples-1:Math.floor(time/motion.dt_s);if(idx!==lastSummary){const modal=[0,0,0,0,0];if(spatialSites?.mesh_coverage){for(const p of catalog.parcels){if(!spatialSites.mesh_coverage.relative[p.index])continue;const row=spatialSites.cases[scenario.id].damage_row[p.index];if(row>=0)modal[damageAtlases[scenario.id][(row*motion.samples+idx)*4]]++;}}else if(spatialSites){for(let row=0;row<damageRows;row++)modal[damageAtlases[scenario.id][(row*motion.samples+idx)*4]]++;}else{for(let p=0;p<24;p++)modal[damageAtlases[scenario.id][(p*motion.samples+idx)*4]]+=profileCounts[p];}const destructionTotals=destruction.cases[scenario.id].totals;const without=spatialSites?.mesh_coverage?.ground_only_parcels??(catalog.parcels.length-catalog.parcels_with_response);$('damage-summary').textContent=($('damage-final').checked?'Final: ':'Hasta este instante: ')+modal.map((n,i)=>names[i]+': '+n).join(' · ')+'. '+without+' predios sin perfil original. Recuento del inventario original; las huellas auxiliares se animan por separado. Realización visual final: '+destructionTotals.cladding.toLocaleString('es')+' con desprendimientos potenciales, '+destructionTotals.extensive.toLocaleString('es')+' fallas extensas o parciales y '+destructionTotals.complete_realization+' derrumbes completos ilustrativos.';lastSummary=idx;}
  if(!selected)return;const detailKey=selected.id+'-'+scenario.id+'-'+String($('damage-final').checked)+'-'+idx;if(detailKey===lastDamageDetail)return;lastDamageDetail=detailKey;const value=damageAt(selected.profile);$('damage-probabilities').replaceChildren();$('damage-comparison').replaceChildren();if(!value){const p=document.createElement('p');p.className='damage-warning';p.textContent='Sin daño asignado: faltan pisos utilizables.';$('damage-probabilities').append(p);return;}
  const title=document.createElement('p');title.className='damage-caption';title.textContent='Estado más probable: '+names[value.state];const note=document.createElement('p');note.className='small';note.textContent=value.typology+' supuesto · deriva media acumulada '+(value.drift*100).toFixed(3)+' %';$('damage-probabilities').append(title,note);
@@ -648,7 +648,7 @@ function openPilotGrid(params){
     const [x,y]=row.center;
     lookAt(fromLocal(x,y,18),620,-64,40.887);
     const n=v=>v.toLocaleString('es-EC');
-    output.textContent='Sector '+button.textContent+' · '+n(row.ha)+' ha cubiertas. '+n(row.fronts)+' frentes revisados y '+n(row.joins)+' juntas corregidas. Huellas con respuesta en bajo, medio y fuerte: '+n(row.bajo)+' de '+n(row.footprints)+'.';
+    output.textContent='Sector '+button.textContent+' · '+n(row.ha)+' ha cubiertas. '+n(row.fronts)+' frentes revisados y '+n(row.joins)+' juntas corregidas. Huellas con respuesta en bajo, medio y alto: '+n(row.bajo)+' de '+n(row.footprints)+'.';
     if(row.unmatched.length)output.textContent+=' Sin vínculo suficiente: '+row.unmatched.join(', ')+'.';
    };
    grid.append(button);
@@ -720,7 +720,7 @@ function focusScenarioCollapse(){
    .filter(event=>event[4]>=0&&event[0]>=catalog.parcels.length)
    .sort((a,b)=>Number(owners.has(b[0]))-Number(owners.has(a[0]))||distance(a)-distance(b));
   if(!collapseTour.length){
-   $('status').textContent='La muestra de este escenario no incluye derrumbes completos. Selecciona Medio o Fuerte para recorrer los casos.';
+   $('status').textContent='La muestra de este escenario no incluye derrumbes completos. Selecciona Medio o Alto para recorrer los casos.';
    return;
   }
  }
@@ -1056,7 +1056,7 @@ async function showFirstView(){
 }
 async function init(){try{
  if(mobileAR){
-  $('loading-title').textContent='Preparando el piloto · Sismo fuerte hipotético';
+  $('loading-title').textContent='Preparando el piloto · Escenario alto hipotético';
   if(!window.Cesium||!document.createElement('canvas').getContext('webgl2'))throw Error('Esta vista necesita WebGL 2. Abre el enlace en Safari o Chrome actualizado.');
  }
 if(knRequested&&!mobileAR){
@@ -1070,7 +1070,7 @@ if(knRequested&&!mobileAR){
  void showFirstView().catch(()=>{if(!firstViewDone&&!pilotGate)$('loading-title').textContent='Preparando sectores con texturas…';});
  const json=path=>asset(path).then(r=>r.json());
  const base=Promise.all([json('catalogo.json'),json('movimiento.json'),json('danos/resultados.json'),json('danos/georreferencia.json')]);
- await Promise.all([prepareAnchors(),loadDestruction(),pilotData('datos/panorama-fotografico/manifest.json?v=1').then(r=>r.ok?r.json():{}).then(data=>{panoramaManifest=data;}).catch(()=>{}),base.then(async data=>{
+ await Promise.all([prepareAnchors(),loadDestruction(),pilotData('datos/panorama-fotografico/manifest.json?v=mw657280').then(r=>r.ok?r.json():{}).then(data=>{panoramaManifest=data;}).catch(()=>{}),base.then(async data=>{
   [catalog,motion,damage,geo]=data;
   for(const n of catalog.nodes){
    n.children=n.children.filter(id=>kn.tiles.has(id));
@@ -1085,7 +1085,7 @@ if(knRequested&&!mobileAR){
 const paths=['catalogo.json','movimiento.json','respuestas.bin','danos/resultados.json','danos/georreferencia.json','danos/bajo-atlas.bin','danos/medio-atlas.bin','danos/fuerte-atlas.bin','danos/lesiones-visual.json'],r=await Promise.all(paths.map(p=>asset(p+'?datos=suelo-espectral-v1')));if(r.some(v=>!v.ok))throw Error('Faltan datos del visor de daño');catalog=await r[0].json();motion=await r[1].json();bank=new Float32Array(await r[2].arrayBuffer());damage=await r[3].json();geo=await r[4].json();lesionMeta=await r[8].json();if(motion.spatial_site_file){const siteResponse=await asset(motion.spatial_site_file+'?v=zonificacion-espectral-cobertura-v1');if(!siteResponse.ok)throw Error('Faltan resultados de zonificacion espacial');spatialSites=await siteResponse.json();damageRows=spatialSites.damage_rows;siteRows=spatialSites.site_texture_height;const spatialLesions=await asset('../zonificacion/lesiones-espaciales.json?v=zonificacion-espectral-v1');lesionMeta=await spatialLesions.json();}for(let i=0;i<3;i++)damageAtlases[['bajo','medio','fuerte'][i]]=new Uint8Array(await r[5+i].arrayBuffer());if(spatialSites){for(const id of ['bajo','medio','fuerte']){const response=await asset(spatialSites.cases[id].atlas_file+'?v=zonificacion-espectral-v1');if(!response.ok)throw Error('Falta atlas espacial '+id);damageAtlases[id]=new Uint8Array(await response.arrayBuffer());}}if(spatialSites?.spectral_response){await Promise.all(['bajo','medio','fuerte'].map(async id=>{const info=spatialSites.cases[id],r=await Promise.all([asset(info.response_bank_file+'?v=espectral-v1'),asset(info.ground_records_file+'?v=espectral-v1')]);if(r.some(v=>!v.ok))throw Error('Faltan resultados espectrales '+id);spectralBanks[id]=new Float32Array(await r[0].arrayBuffer());groundRecords[id]=await r[1].json();}));}}
 for(const n of catalog.nodes){nodes.set(n.id,n);for(const child of n.children)parents.set(child,n.id);}for(const p of catalog.parcels)if(p.profile>=0)profileCounts[p.profile]++;scenario=motion.scenarios.find(v=>v.id===firstCase);caseDamage=damage.cases.find(v=>v.id===scenario.id);
 
-if(!kn){await loadInferredMesh();await Promise.all([loadDestruction(),pilotData('datos/panorama-fotografico/manifest.json?v=1').then(r=>r.ok?r.json():{}).then(data=>{panoramaManifest=data;}).catch(()=>{})]);}
+if(!kn){await loadInferredMesh();await Promise.all([loadDestruction(),pilotData('datos/panorama-fotografico/manifest.json?v=mw657280').then(r=>r.ok?r.json():{}).then(data=>{panoramaManifest=data;}).catch(()=>{})]);}
 await initViewer();await loadReconstructedFacade();void loadRubble();
 if(kn){
  pilotGate=pilotLibrary.prepareAll(kn,facadeManifest,prepareTile,prepareFront,facadeAsset,!!reconstructedFacade,!!roofReferenceCoverage,protection);
@@ -1094,7 +1094,7 @@ if(kn){
   $('error').textContent=error.message;
  });
 }
-for(const s of motion.scenarios){const b=document.createElement('button');b.dataset.id=s.id;b.textContent=s.label;const span=document.createElement('span');span.textContent='Mw '+s.mw.toFixed(1);b.append(span);b.onclick=()=>chooseCase(s.id);$('scenarios').append(b);}for(let i=0;i<5;i++){const row=document.createElement('span'),chip=document.createElement('i');chip.style.background=colors[i];row.append(chip,document.createTextNode(names[i]));$('damage-legend').append(row);}const unknown=document.createElement('span');unknown.textContent='Sin datos: sin daño asignado';$('damage-legend').append(unknown);const coverage=spatialSites?.mesh_coverage;$('coverage').textContent=coverage?catalog.source_nodes.toLocaleString('es')+' nodos originales · '+coverage.present_parcels.toLocaleString('es')+' predios con malla detallada: '+coverage.relative_parcels.toLocaleString('es')+' con perfil original y '+coverage.ground_only_parcels.toLocaleString('es')+' sin perfil original. '+coverage.absent_parcels+' sin geometría detallada.':catalog.source_nodes.toLocaleString('es')+' nodos originales · '+catalog.parcels.length.toLocaleString('es')+' predios en recuadro · '+catalog.parcels_with_response.toLocaleString('es')+' con pisos para hipótesis.';$('time').max=motion.duration_s;$('time').step=motion.dt_s;$('play').onclick=()=>{
+for(const s of motion.scenarios){const b=document.createElement('button');b.dataset.id=s.id;b.textContent=s.label;const span=document.createElement('span');span.textContent='Mw '+s.mw.toFixed(1).replace('.',',');b.append(span);b.onclick=()=>chooseCase(s.id);$('scenarios').append(b);}for(let i=0;i<5;i++){const row=document.createElement('span'),chip=document.createElement('i');chip.style.background=colors[i];row.append(chip,document.createTextNode(names[i]));$('damage-legend').append(row);}const unknown=document.createElement('span');unknown.textContent='Sin datos: sin daño asignado';$('damage-legend').append(unknown);const coverage=spatialSites?.mesh_coverage;$('coverage').textContent=coverage?catalog.source_nodes.toLocaleString('es')+' nodos originales · '+coverage.present_parcels.toLocaleString('es')+' predios con malla detallada: '+coverage.relative_parcels.toLocaleString('es')+' con perfil original y '+coverage.ground_only_parcels.toLocaleString('es')+' sin perfil original. '+coverage.absent_parcels+' sin geometría detallada.':catalog.source_nodes.toLocaleString('es')+' nodos originales · '+catalog.parcels.length.toLocaleString('es')+' predios en recuadro · '+catalog.parcels_with_response.toLocaleString('es')+' con pisos para hipótesis.';$('time').max=motion.duration_s;$('time').step=motion.dt_s;$('play').onclick=()=>{
  if(!mobileAR||playing||overviewPending)return playFromCurrentView();
  $('play').disabled=true;
  startAR(playFromCurrentView).finally(()=>{$('play').disabled=false;});
@@ -1117,6 +1117,6 @@ for(const s of motion.scenarios){const b=document.createElement('button');b.data
 async function asset(path){
  const name=path.split('?')[0];
  const key=name.startsWith('api/anchors')?'a/'+name.split('/').pop()+'.json':name.startsWith('../zonificacion/')?name.slice(3):'area3d/'+name;
- return useLocalPilot?localData('motor/'+key,()=>dataResponse(key)):dataResponse(key);
+ return useLocalPilot?localData('motor-mw657280/'+key,()=>dataResponse(key)):dataResponse(key);
 }
 init();

@@ -48,13 +48,13 @@ async function loadResult(data,fixedScale=null){
 }
 async function loadScenarioLibrary(){
   try{
-    const response=await fetch('simulacion/urbano/manifest.json?v=pugs1');if(!response.ok)throw Error('Los escenarios todavía no están calculados.');
+    const response=await fetch('simulacion/urbano/manifest.json?v=mw657280');if(!response.ok)throw Error('Los escenarios todavía no están calculados.');
     scenarioManifest=await response.json();if(scenarioManifest.state!=='complete_exploratory')throw Error('Los escenarios no están completos.');
     $('presets').replaceChildren();$('map-presets').replaceChildren();
     for(const s of scenarioManifest.scenarios){
       const button=document.createElement('button');button.className='scenario-button';button.dataset.scenario=s.id;button.setAttribute('aria-pressed','false');
       const label=document.createElement('strong');label.textContent=s.label;const mag=document.createElement('span');mag.textContent='Mw '+s.magnitude_mw.toLocaleString('es-EC',{minimumFractionDigits:1});button.append(label,mag);
-      button.onclick=async()=>{if(loadingResult)return;document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=true);try{const r=await fetch(s.file+'?v=pugs1');if(!r.ok)throw Error('No se encontró el resultado.');const data=await r.json();await loadResult(data,scenarioManifest.legend);selectedPreset=s.id;window.temporalPlayback.setScenario(data);document.querySelectorAll('.scenario-button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===s.id)));$('map-model-info').textContent=s.label+' · PGA '+s.pga_min_g.toFixed(3)+'–'+s.pga_max_g.toFixed(3)+' g · suelo espacial estimado';}catch(err){$('import-status').textContent=err.message;}finally{document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=false);}};
+      button.onclick=async()=>{if(loadingResult)return;document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=true);try{const r=await fetch(s.file+'?v=mw657280');if(!r.ok)throw Error('No se encontró el resultado.');const data=await r.json();await loadResult(data,scenarioManifest.legend);selectedPreset=s.id;window.temporalPlayback.setScenario(data);document.querySelectorAll('.scenario-button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scenario===s.id)));$('map-model-info').textContent=s.label+' · PGA '+s.pga_min_g.toFixed(3)+'–'+s.pga_max_g.toFixed(3)+' g · suelo espacial estimado';}catch(err){$('import-status').textContent=err.message;}finally{document.querySelectorAll('.scenario-button').forEach(b=>b.disabled=false);}};
       $('presets').append(button);
       const mapButton=button.cloneNode(true);mapButton.onclick=button.onclick;$('map-presets').append(mapButton);
     }
