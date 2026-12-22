@@ -1,5 +1,13 @@
 const knRequested=new URLSearchParams(location.search).get('plataformas')==='k-enie';
-let kn=null;
+let kn=null,photoLibrary=null,photoGate=null,allPhotosReady=false,sceneReady=false;
+function revealPilot(){
+ if(!kn||!sceneReady||!allPhotosReady||!visibleIds.length||!photoGate)return;
+ photoGate.finish();
+ photoGate=null;
+ $('play').disabled=false;
+ $('status').textContent='Texturas de K y Ñ listas · Puedes recorrer la malla o iniciar el sismo.';
+ if(knOptions.get('destruccion')==='fuerte')queueMicrotask(focusScenarioCollapse);
+}
 import {alignFacade} from './alinear-franjas.js?v=4';
 const facadeAlignment=fetch('datos/alineacion-piloto28.json').then(r=>{
  if(!r.ok)throw Error('Alineación pendiente');
@@ -183,9 +191,15 @@ async function loadInferredMesh(){
  ]);
  if(!meta.ok||!grid.ok)throw Error('No se pudo abrir la capa auxiliar de huellas.');
  inferredMesh=await meta.json();
+ if(kn&&!allFacades.ok)throw Error('No se pudo abrir el inventario de fachadas.');
  if(allFacades.ok){
   facadeManifest=await allFacades.json();
-  if(kn)facadeManifest.groups=facadeManifest.groups.filter(g=>kn.groups.has(g.id));
+  if(kn){
+   facadeManifest.groups=facadeManifest.groups.filter(g=>kn.groups.has(g.id));
+   if(facadeManifest.groups.length!==kn.groups.size)throw Error('Faltan grupos de fachadas en el inventario.');
+   photoGate=photoLibrary.preparePhotos(kn,facadeManifest,meshResource,facadeAsset);
+   photoGate.ready.then(()=>{allPhotosReady=true;revealPilot();});
+  }
   facadeMaskRows=Math.ceil((facadeManifest.planes+1)/2048);
   facadeMask=new Uint8Array(2048*facadeMaskRows*4);
  }
@@ -302,13 +316,19 @@ async function validPhoto(blob){
  }catch(_){return false;}
 }
 async function facadeAsset(url,retry=false){
+ if(kn&&!retry&&/\.(jpg|jpeg|webp|png)$/i.test(new URL(url).pathname)){
+  return photoLibrary.pinnedPhoto(url,()=>readFacade(url,false));
+ }
+ return readFacade(url,retry);
+}
+async function readFacade(url,retry){
  facadeAssetCache??=window.caches?.open('riobamba-frentes-ortofotograficos-v1').catch(()=>null)??Promise.resolve(null);
  const store=await facadeAssetCache;
  const photo=/[.](jpg|jpeg|webp|png)$/i.test(new URL(url).pathname);
  if(!retry)try{
   const saved=await store?.match(url);
   if(saved){
-   if(!photo||await validPhoto(await saved.clone().blob()))return saved;
+   if(!photo||saved.headers.get('X-Pilot-Photo')==='1'||await validPhoto(await saved.clone().blob()))return saved;
    await store.delete(url);retry=true;
   }
  }catch(_){}
@@ -318,11 +338,11 @@ async function facadeAsset(url,retry=false){
   if(!response.ok)throw Error('Recurso fotográfico pendiente');
   const blob=await response.blob();
   if(photo&&!await validPhoto(blob)){
-   if(!retry)return facadeAsset(url,true);
+   if(!retry)return readFacade(url,true);
    throw Error('Fotografía de fachada incompleta');
   }
-  const result=new Response(blob,{headers:response.headers});
-  if(store)void store.put(url,result.clone()).catch(()=>{});
+  const result=new Response(blob,{headers:{'Content-Type':blob.type,...(photo?{'X-Pilot-Photo':'1'}:{})}});
+  if(store){const write=store.put(url,result.clone()).catch(()=>{});if(kn&&photo)await write;}
   return result;
  }finally{clearTimeout(timer);}
 }
@@ -701,6 +721,10 @@ function tile(id){
 }
 const initialAssets=new Map();
 async function meshResource(path,retry=false){
+ if(kn&&!retry&&path.startsWith('t/'))return photoLibrary.pinnedPhoto(path,()=>readMesh(path,false));
+ return readMesh(path,retry);
+}
+async function readMesh(path,retry){
  if(initialAssets.has(path)){
   const pending=initialAssets.get(path);
   initialAssets.delete(path);
@@ -716,7 +740,7 @@ async function meshResource(path,retry=false){
   try{
    const saved=await storage.match(key);
    if(saved){
-    if(!photo||await validPhoto(await saved.clone().blob()))return saved;
+    if(!photo||saved.headers.get('X-Pilot-Photo')==='1'||await validPhoto(await saved.clone().blob()))return saved;
     await storage.delete(key);retry=true;
    }
   }catch(_){}
@@ -727,10 +751,13 @@ async function meshResource(path,retry=false){
   const response=await dataResponse(path,{signal:controller.signal,cache:retry?'reload':'force-cache'});
   const blob=await response.blob();
   if(photo&&!await validPhoto(blob)){
-   if(!retry)return meshResource(path,true);
+   if(!retry)return readMesh(path,true);
    throw Error('Fotografía incompleta: '+path);
   }
-  if(storage)void storage.put(key,new Response(blob,{headers:{'Content-Type':blob.type}})).catch(()=>{});
+  if(storage){
+   const write=storage.put(key,new Response(blob,{headers:{'Content-Type':blob.type,...(photo?{'X-Pilot-Photo':'1'}:{})}})).catch(()=>{});
+   if(kn&&photo)await write;
+  }
   return new Response(blob,{headers:{'Content-Type':blob.type}});
  }finally{clearTimeout(timer);}
 }
@@ -817,13 +844,14 @@ function desiredTiles(){const cam=viewer.camera,frustum=cam.frustum,culling=frus
 function scheduleLod(){lodQueued=true;lodVersion++;lodRequestedAt=performance.now();}
 function showCoverage(ids){
  const ordered=[...ids].sort((a,b)=>a-b);
- if(kn&&ordered.length&&!firstViewDone){endFirstView();$('loading').hidden=true;}
+ if(kn&&ordered.length&&!firstViewDone)endFirstView();
  if(ordered.join(',')===visibleIds.join(','))return;
  const active=new Set(ordered);
  // One disjoint hierarchy cut: never display a parent with a descendant.
  for(const id of visibleIds){if(!active.has(id))cache.get(id).model.show=false;}
  for(const id of ordered){const entry=cache.get(id);entry.model.show=true;entry.model.modelMatrix=movingMatrix;entry.used=performance.now();}
  visibleIds=ordered;
+ revealPilot();
  if(mobileAR&&ordered.length){
   $('loading').hidden=true;
 
@@ -933,8 +961,8 @@ async function refreshLod(){
     $('error').textContent='No se pudo cargar el piloto. Recarga la página con una conexión estable.';
     document.querySelector('.spinner').style.display='none';
    }
-   if(kn&&!visibleIds.length&&lodRetries>=2)$('loading-title').textContent='Reintentando la descarga de la malla fotográfica…';
-   if(lodRetries<5){
+   if(kn&&allPhotosReady&&!visibleIds.length&&lodRetries>=2)$('loading-title').textContent='Reintentando la descarga de la malla fotográfica…';
+   if(lodRetries<5||(kn&&!visibleIds.length)){
     clearTimeout(lodRetryTimer);
     lodRetries++;
     lodRetryTimer=setTimeout(()=>{lodRetryTimer=null;scheduleLod();},Math.min(20000,1500*2**(lodRetries-1)));
@@ -976,8 +1004,7 @@ async function showFirstView(){
  const display=()=>{
   if(firstViewDone)return;
   photoFilter(model,viewer.scene);
-  $('loading').hidden=true;
-  $('status').textContent='Vista fotográfica · Preparando el movimiento sísmico…';
+  if(!photoGate&&!sceneReady)$('loading-title').textContent='Preparando las fotografías de K y Ñ…';
  };
  model.errorEvent.addEventListener(()=>endFirstView());
  if(model.ready)display();else model.readyEvent.addEventListener(display);
@@ -990,12 +1017,13 @@ async function init(){try{
  }
 if(knRequested&&!mobileAR){
  $('loading-title').textContent='Abriendo la malla fotográfica…';
+ photoLibrary=await import('./fotos-kn.js?v=1');
  kn=await (await import('./recorte-kn.js?v=3')).pilotCut();
  catalog={origin_utm_m:[761513.7799693112,9815300.722874999]};
  geo={origin_wgs84:[-78.64951307444072,-1.6696129448826211],ellipsoidal_origin_m:2770.481508636476};
  createScene();
  platformCamera(({k:1,enie:2})[knOptions.get('vista')]||0);
- void showFirstView().catch(()=>{if(!firstViewDone)$('loading-title').textContent='Preparando sectores con texturas…';});
+ void showFirstView().catch(()=>{if(!firstViewDone&&!photoGate)$('loading-title').textContent='Preparando sectores con texturas…';});
  const json=path=>asset(path).then(r=>r.json());
  const base=Promise.all([json('catalogo.json'),json('movimiento.json'),json('danos/resultados.json'),json('danos/georreferencia.json')]);
  await Promise.all([loadDestruction(),fetch('datos/panorama-fotografico/manifest.json?v=1').then(r=>r.ok?r.json():{}).then(data=>{panoramaManifest=data;}).catch(()=>{}),base.then(async data=>{
@@ -1004,9 +1032,9 @@ if(knRequested&&!mobileAR){
    n.children=n.children.filter(id=>kn.tiles.has(id));
    nodes.set(n.id,n);
   }
-  // Fetch the first detailed photo and its mesh alongside the physics.
+  // The photo library owns all JPEG requests. Warm only the first geometry here.
   for(const id of desiredTiles().slice(0,2)){
-   for(const path of ['t/'+id+'.jpg','m/'+id+'.gltf','b/'+id+'.bin']){
+   for(const path of ['m/'+id+'.gltf','b/'+id+'.bin']){
     const request=meshResource(path).then(response=>response.blob()).catch(()=>null);
     initialAssets.set(path,request);
    }
@@ -1039,7 +1067,7 @@ await initViewer();await loadReconstructedFacade();void loadRubble();for(const s
  else if(id===10513&&linkOptions.get('fachada')==='franjas')lookAt(fromLocal(-213.63,-88.78,23.72),43,-16,40.45);
  else if(Number.isInteger(id)&&row)lookAt(fromLocal(row[7],row[8],row[1]+row[2]*.42),Math.max(45,row[2]*3),-30,25);
  else if(Number.isInteger(id)&&parcel)focusParcel(parcel);
- }if(!mobileAR&&!kn&&linkOptions.get('fachada')==='techo-naranja'){const {center,range,pitch,heading}=orangeRoofView;lookAt(fromLocal(...center),range,pitch,heading);}if(!kn)$('loading').hidden=!mobileAR;$('play').disabled=false;if(!mobileAR&&new URLSearchParams(location.search).get('destruccion')==='fuerte'){loadCase('fuerte');focusScenarioCollapse();}$('tiles-info').textContent='Preparando cobertura inicial en segundo plano…';update();scheduleLod();requestAnimationFrame(frame);}catch(error){console.error(error);$('loading').hidden=false;$('error').textContent=error.message;document.querySelector('.spinner').style.display='none';}}
+ }if(!mobileAR&&!kn&&linkOptions.get('fachada')==='techo-naranja'){const {center,range,pitch,heading}=orangeRoofView;lookAt(fromLocal(...center),range,pitch,heading);}if(!kn)$('loading').hidden=!mobileAR;$('play').disabled=!!kn;sceneReady=true;revealPilot();if(!mobileAR&&!kn&&new URLSearchParams(location.search).get('destruccion')==='fuerte'){loadCase('fuerte');focusScenarioCollapse();}$('tiles-info').textContent='Preparando cobertura inicial en segundo plano…';update();scheduleLod();requestAnimationFrame(frame);}catch(error){console.error(error);$('loading').hidden=false;$('error').textContent=error.message;document.querySelector('.spinner').style.display='none';}}
 
 async function asset(path){
  const name=path.split('?')[0];
