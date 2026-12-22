@@ -179,9 +179,10 @@ function pairs(flat){
   return points;
 }
 
-function addBuildings(scene, buildings,terrain){
+function addBuildings(scene, buildings,terrain,allowed){
   const bins=new Map();
   for(const [id,building] of buildings.entries()){
+    if(allowed&&!allowed.has(id))continue;
     const [shell]=building;
     const key=Math.floor(shell[0]/350)+','+Math.floor(shell[1]/350);
     if(!bins.has(key))bins.set(key,[]);
@@ -284,8 +285,22 @@ async function main(){
   ]);
   shader.uniforms.limits.value=types.limits.map(row=>new THREE.Vector4(...row));
   shader.uniforms.lightSteelLimits={value:new THREE.Vector4(...types.light_steel_limits)};
+  const subset=new URLSearchParams(location.search).get('plataformas')==='k-enie'?await asset('k-enie'):null;
+  const allowed=subset?new Set(subset.platforms.flatMap(p=>p.ids)):null;
+  if(subset){
+    document.title=document.querySelector('h1').textContent='Riobamba · Plataformas K y Ñ';
+    data.outline=subset.platforms.map(p=>p.ring);
+    context.roads=subset.roads;
+    context.focus=subset.platforms[0].center;
+    types.references=types.references.filter(ref=>subset.references.includes(ref.id));
+    el('overview').textContent='K y Ñ';
+    el('detail').textContent='Plataforma K';
+    el('view').setAttribute('aria-label',document.title);
+    for(const key of ['damage-totals','evidence'])el(key).hidden=true;
+  }
   const number=new Intl.NumberFormat('es-EC');
   el('basis').textContent=number.format(source.floor_basis[0])+' huellas vinculadas a pisos del catastro · '+number.format(source.floor_basis[1]+source.floor_basis[2])+' con pisos modelados · '+source.floors.filter(n=>n>0).length+' categorías de altura.';
+  if(subset)el('basis').textContent=subset.platforms.map(p=>p.name+' · '+number.format(p.ids.length)+' huellas').join('   /   ')+' · Selección por centroide.';
   const view=el('view'), renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   view.prepend(renderer.domElement);
@@ -294,19 +309,49 @@ async function main(){
   const camera=new THREE.PerspectiveCamera(44,1,1,30000);
   const orbit=new OrbitControls(camera,renderer.domElement);
   orbit.maxPolarAngle=Math.PI*.48;orbit.minDistance=35;orbit.maxDistance=18000;
+  const fit=ring=>{
+    const xs=ring.filter((_,i)=>i%2===0),ys=ring.filter((_,i)=>i%2);
+    const x=(Math.min(...xs)+Math.max(...xs))/2,z=-(Math.min(...ys)+Math.max(...ys))/2;
+    const y=terrainHeight(terrain,x,z);
+    const dist=1.55*Math.max(Math.max(...ys)-Math.min(...ys),(Math.max(...xs)-Math.min(...xs))*view.clientHeight/Math.max(view.clientWidth,1));
+    orbit.target.set(x,y,z);camera.position.set(x,y+dist,z+dist*.32);orbit.update();
+  };
   const overview=()=>{
+    if(subset)return fit(data.outline.flat());
     camera.position.set(2900,4600,6100);orbit.target.set(0,0,0);orbit.update();
   };
   const detail=()=>{
+    if(subset)return fit(data.outline[0]);
     const [east,north]=context.focus;
     const h=terrainHeight(terrain,east,-north);
     camera.position.set(east+146,h+105,-north+185);
     orbit.target.set(east,h+4,-north);orbit.update();
   };
-  scene.add(createTerrain(terrain));
+  const surface=createTerrain(terrain);
+  if(subset){
+    const [w,s,e,n]=subset.bounds;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=Math.min(4096,renderer.capabilities.maxTextureSize);
+    const ctx=canvas.getContext('2d');ctx.fillStyle='white';
+    for(const ring of data.outline){
+      ctx.beginPath();
+      for(const p of pairs(ring))ctx.lineTo((p.x-w)/(e-w)*canvas.width,(n-p.y)/(n-s)*canvas.height);
+      ctx.closePath();ctx.fill();
+    }
+    const mask=new THREE.CanvasTexture(canvas);
+    mask.generateMipmaps=false;mask.minFilter=THREE.LinearFilter;
+    const mat=surface.material;
+    mat.uniforms={...mat.uniforms,platformMask:{value:mask},platformBounds:{value:new THREE.Vector4(w,s,e-w,n-s)}};
+    mat.fragmentShader='uniform sampler2D platformMask; uniform vec4 platformBounds;\n'+mat.fragmentShader.replace('vec3 normal=normalize(vNormal);',`
+      vec2 platformUV=(vec2(vWorld.x,-vWorld.y)-platformBounds.xy)/platformBounds.zw;
+      if(any(lessThan(platformUV,vec2(0.)))||any(greaterThan(platformUV,vec2(1.)))||texture2D(platformMask,platformUV).a<.5)discard;
+      vec3 normal=normalize(vNormal);`);
+    const other=el('detail').cloneNode(false);other.id='enie';other.textContent='Plataforma Ñ';other.onclick=()=>fit(data.outline[1]);el('detail').after(other);
+  }
+  scene.add(surface);
   for(const ring of data.outline){
     const points=pairs(ring).map(p=>new THREE.Vector3(p.x,terrainHeight(terrain,p.x,-p.y)+1,-p.y));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:'#e5d59a',transparent:true,opacity:.65})));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:subset?(ring===data.outline[0]?'#36ffe0':'#ffbc52'):'#e5d59a',transparent:true,opacity:.65})));
   }
   const roads=addRoads(scene,context.roads,terrain);
   function background(){
@@ -321,7 +366,7 @@ async function main(){
   background();
   status.textContent='Preparando volúmenes 3D…';
   await new Promise(requestAnimationFrame);
-  addBuildings(scene,data.buildings,terrain);
+  addBuildings(scene,data.buildings,terrain,allowed);
   const renderDebris=createDebris(scene,(x,z)=>terrainHeight(terrain,x,z));
   const locations=el('evidence-location');
   const damageLabels=['Bajo el primer umbral','Leve','Moderado','Extenso','Completo'];
@@ -353,7 +398,7 @@ async function main(){
     orbit.target.set(east,y+12,-north);orbit.update();
   };
   el('evidence').textContent=types.linked_footprints.toLocaleString('es-EC')+' huellas vinculadas a '+types.linked_records+' de '+types.declared_records+' registros municipales. '+types.documented_steel_footprints+' huellas con acero documentado.';
-  detail();
+  if(subset)overview();else detail();
   const requested=new URLSearchParams(window.location.search).get('inmueble');
   if(types.references.some(ref=>ref.id===requested)){
     locations.value=requested;
@@ -368,7 +413,7 @@ async function main(){
   let active=firstCase,t=0,duration=0,playing=false,last=0,pending=0;
   const cache=new Map([[startCase,firstCase]]);
   const ids=['bajo','medio','fuerte'];
-  const count=source.count.toLocaleString('es-EC');
+  const count=(allowed?.size??source.count).toLocaleString('es-EC');
   const failureRows=Math.ceil(data.buildings.length/failureWidth);
   const failureTexture=new THREE.DataTexture(new Float32Array(failureWidth*failureRows*4),failureWidth,failureRows,THREE.RGBAFormat,THREE.FloatType);
   shader.uniforms.failures.value=failureTexture;
@@ -420,6 +465,7 @@ async function main(){
     collapseLocations=[];
     debrisCells=new Map();
     for(let i=0;i<data.buildings.length;i++){
+      if(allowed&&!allowed.has(i))continue;
       const offset=i*4,moderate=record.failures[offset];
       if(moderate<0)continue;
       const b=data.buildings[i],shell=b[0];
@@ -436,12 +482,12 @@ async function main(){
     shader.uniforms.scenario.value=ids.indexOf(id);
     el('time').max=duration;
     document.querySelectorAll('[data-case]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.case===id)));
-    status.textContent=count+' huellas en el área urbana · Mw '+record.mw.toFixed(1)+' hipotético.';
+    status.textContent=count+(subset?' huellas en K y Ñ · Mw ':' huellas en el área urbana · Mw ')+record.mw.toFixed(1)+' hipotético.';
     const totals=types.final_counts_by_family[id];
     const names=['Mampostería','Hormigón','Acero'];
     el('damage-totals').textContent='Huellas sobre el primer umbral al finalizar · '+totals.map((values,i)=>names[i]+' '+number.format(values.slice(1).reduce((a,b)=>a+b,0))).join(' · ')+'.';
     const failures=destruction.counts_by_family[id];
-    const collapsed=failures.reduce((sum,f)=>sum+f[2],0);
+    const collapsed=subset?collapseLocations.length:failures.reduce((sum,f)=>sum+f[2],0);
     el('collapse-totals').textContent=number.format(collapsed)+' derrumbes completos ilustrativos en este escenario.';
     controlsEnabled(true);show();
   }
