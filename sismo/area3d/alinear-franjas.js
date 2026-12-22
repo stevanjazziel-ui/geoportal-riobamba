@@ -13,8 +13,12 @@ function panel(source,offset,chart,width,height,out,dst){
  const u=k=>source[offset+k+3]*width-.5-x0;
  const v=k=>source[offset+k+4]*height-.5-y0;
  const left=u(0),right=u(8),top=v(16),bottom=v(0);
- const xs=interior(vertical?levels:columns,left,right);
- const ys=interior(vertical?columns:levels,top,bottom);
+ // G26 / chart 310. The obstruction is baked into the original image too.
+ // Reconstruct only the hidden spans from the same storey's unobstructed bay.
+ const blue=source[offset+7]===9907&&x0===8&&y0===443&&width===2016&&height===1984;
+ const cuts=(values,extra)=>blue?[...new Set([...values,...extra])].sort((a,b)=>a-b):values;
+ const xs=interior(cuts(vertical?levels:columns,[25,37,49,62,78,89,108,112]),left,right);
+ const ys=interior(cuts(vertical?columns:levels,[72,85,96,117,137,166,172,211,236]),top,bottom);
  if(!(right>left)||bottom<top){if(out)out.set(source.subarray(offset,offset+48),dst);return dst+48;}
  if(!out)return dst+(xs.length-1)*(ys.length-1)*48;
  const point=(x,y,side)=>{
@@ -38,6 +42,22 @@ function panel(source,offset,chart,width,height,out,dst){
  for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
   const p=point(xs[i-1],ys[j],0),q=point(xs[i],ys[j],0);
   const r=point(xs[i],ys[j-1],1),s=point(xs[i-1],ys[j-1],1);
+  if(blue){
+   const cx=(xs[i-1]+xs[i])/2,cy=(ys[j-1]+ys[j])/2;
+   const start=cy<85?62:cy<96?49:cy<117?37:25;
+   if(cy>=72&&cy<236&&cx>=start&&cx<108){
+    // Split at the occlusion boundary so UVs never interpolate across the bad area.
+    const sample=(vertex,px,py)=>{
+     const donor=112+(108-px)*.87;
+     const [c,t]=interval(columns,donor),[k,f]=interval(levels,py);
+     const delta=row=>row?row[c]*(1-t)+row[c+1]*t:0;
+     vertex[3]=(x0+.5+donor)/width;
+     vertex[4]=(y0+.5+py+delta(offsets[k-1])*(1-f)+delta(offsets[k])*f)/height;
+    };
+    sample(p,xs[i-1],ys[j]);sample(q,xs[i],ys[j]);
+    sample(r,xs[i],ys[j-1]);sample(s,xs[i-1],ys[j-1]);
+   }
+  }
   for(const vertex of [p,q,r,p,r,s]){out.set(vertex,dst);dst+=8;}
  }
  return dst;

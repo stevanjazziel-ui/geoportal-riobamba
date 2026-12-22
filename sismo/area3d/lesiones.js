@@ -39,6 +39,15 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
  float raw=round(fsInput.attributes.profile),profile=destructionProfile(raw),q=fsInput.attributes.floor_q;
+ // Only clip the anomalous protrusion within the photographed replacement.
+ // Keep the street, roof and the full original surface when the group is unloaded.
+ if(raw<pieceMarker && v_wallLocal.x>1.62 && v_wallLocal.x<6.57 &&
+    v_wallLocal.z>15.78 && v_wallLocal.z<25.52 &&
+    v_wallLocal.y>-.28 && v_wallLocal.y<(v_wallLocal.z>21.6 ? 3.58 : 1.68)){
+  float wallReady=texture(u_facade_active,vec2((mod(23758.0,2048.0)+.5)/2048.0,
+                     (floor(23758.0/2048.0)+.5)/u_facade_active_rows)).r;
+  if(wallReady>.5)discard;
+ }
  if(raw>=32.0&&raw<pieceMarker){
   float index=floor(raw/32.0);
   float replacementVisible=texture(u_facade_active,vec2((mod(index,2048.0)+.5)/2048.0,(floor(index/2048.0)+.5)/u_facade_active_rows)).r;
