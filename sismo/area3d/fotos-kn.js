@@ -1,10 +1,10 @@
-// The compressed photos belong to the tab, independently of Cesium's GPU models.
+// The prepared resources belong to the tab, independently of Cesium's GPU models.
 const photos=new Map();
-export async function pinnedPhoto(key,read){
+export async function pinnedAsset(key,read){
  let task=photos.get(key);
  if(!task){
   task=read().then(response=>response.blob()).then(blob=>{
-   if(!blob.size)throw Error('Fotografía vacía');
+   if(!blob.size)throw Error('Archivo vacío');
    return blob;
   }).catch(error=>{photos.delete(key);throw error;});
   photos.set(key,task);
@@ -13,20 +13,30 @@ export async function pinnedPhoto(key,read){
 }
 
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-export function preparePhotos(kn,manifest,mesh,facade){
- const items=[...kn.tiles].map(id=>'t/'+id+'.jpg');
+export function prepareAll(kn,manifest,sector,front,facade){
+ const queue=[];
+ const add=load=>queue.push(load);
+ const street=new URL('datos/frentes-cordovez/',location.href);
+ for(const file of ['frentes.gltf?v=1','frentes.bin','fotografias.jpg']){
+  add(async()=>(await (await facade(new URL(file,street).href)).blob()).size);
+ }
  for(const group of manifest.groups){
   if(!kn.groups.has(group.id))continue;
-  for(const file of group.models)items.push('datos/frentes-piloto/'+file.replace(/\.gltf$/,'.jpg'));
+  for(const file of group.models)add(async()=>{
+   const model=await front(file);
+   return model.geometry.size+model.photo.size;
+  });
  }
- items.push('datos/frentes-cordovez/fotografias.jpg');
- const queue=[...new Set(items)];
+ for(const id of kn.tiles)add(async()=>{
+  const model=await sector(id);
+  return model.binary.size+model.photo.size;
+ });
  const total=queue.length;
  let done=0,bytes=0,last=0;
  const panel=document.getElementById('loading');
  const label=document.getElementById('loading-title');
  const bar=document.createElement('progress');
- bar.max=total;bar.value=0;bar.setAttribute('aria-label','Fotografías disponibles');
+ bar.max=total;bar.value=0;bar.setAttribute('aria-label','Modelos preparados');
  bar.style.cssText='width:min(360px,75vw);height:12px;accent-color:#8ce0cc';
  const detail=document.createElement('small');
  detail.style.cssText='max-width:440px;line-height:1.5;color:#d9efed';
@@ -39,8 +49,8 @@ export function preparePhotos(kn,manifest,mesh,facade){
  for(const el of blocked)el.inert=true;
  function show(){
   bar.value=done;
-  label.textContent='K y Ñ · '+done.toLocaleString('es-EC')+' de '+total.toLocaleString('es-EC')+' texturas';
-  detail.textContent=(bytes/1e6).toFixed(1)+' MB disponibles · '+Math.floor(done*100/total)+' % · La primera descarga puede tardar varios minutos.';
+  label.textContent='K y Ñ · '+done.toLocaleString('es-EC')+' de '+total.toLocaleString('es-EC')+' recursos 3D';
+  detail.textContent=(bytes/1e6).toFixed(1)+' MB disponibles · '+Math.floor(done*100/total)+' % · La primera descarga ronda los 3,1 GB. Mantén abierta esta pestaña.';
  }
  show();
  const ready=(async()=>{
@@ -51,30 +61,30 @@ export function preparePhotos(kn,manifest,mesh,facade){
    const failed=[];
    async function worker(){
     while(next<pending.length){
-     const path=pending[next++];
+     const load=pending[next++];
      try{
-      const response=path.startsWith('t/')?await mesh(path):await facade(new URL(path,location.href).href);
-      bytes+=(await response.blob()).size;
+      const size=await load();
+      bytes+=size;
       done++;
       if(performance.now()-last>150){last=performance.now();show();}
-     }catch(_){failed.push(path);}
+     }catch(_){failed.push(load);}
     }
    }
-   await Promise.all(Array.from({length:Math.min(pending.length,attempt?4:8)},worker));
+   await Promise.all(Array.from({length:Math.min(pending.length,attempt?2:5)},worker));
    show();
    pending=failed;
    if(!pending.length)break;
    if(++attempt<3){
-    detail.textContent='Reintentando '+pending.length+' fotografías pendientes…';
+    detail.textContent='Reintentando '+pending.length+' recursos pendientes…';
     await delay(2000*attempt);
    }else{
-    detail.textContent='Quedan '+pending.length+' fotografías. Se conservan las que ya están listas.';
+    detail.textContent='Quedan '+pending.length+' recursos. Se conserva el trabajo completado.';
     retry.hidden=false;
     await new Promise(resolve=>{retry.onclick=resolve;});
     retry.hidden=true;attempt=0;
    }
   }
-  detail.textContent='Fotografías listas. Preparando la malla visible…';
+  detail.textContent='Geometría y fotografías listas. Dibujando la vista inicial…';
   return total;
  })();
  return {ready,finish(){

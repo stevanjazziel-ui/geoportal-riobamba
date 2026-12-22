@@ -34,7 +34,7 @@ export async function rectifyMesh(key,buffer,options){
    pending.set(id,{resolve,original,timer});
    worker.postMessage({type:'rectify',id,buffer,options},[buffer]);
   });
-  if(storage&&result!==original)void storage.put(resource,new Response(result)).catch(()=>{});
+  if(storage&&!options.transient&&result!==original)void storage.put(resource,new Response(result)).catch(()=>{});
   return result;
  }catch(_){return original;}
 }
