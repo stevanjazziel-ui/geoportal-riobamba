@@ -1,4 +1,4 @@
-import {assignInferredMotion,floorLevel} from '../movimiento-malla.js';
+import {assignInferredMotion,floorLevel} from '../movimiento-malla.js?v=2';
 import {rectify} from '../rectificar-worker.js?v=mesa2';
 import {orangeRoofView} from '../reparar-techo-naranja.js';
 import {dataResponse} from '../../datos-web.js';

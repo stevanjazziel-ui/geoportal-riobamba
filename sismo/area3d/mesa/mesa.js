@@ -176,7 +176,7 @@ renderer.domElement.addEventListener('wheel',e=>{
 function streamDetail(){
  if(streamDetail.started)return;
  streamDetail.started=true;
- import('./detalle.js?v=3').then(({details})=>details(renderer,model,base,meta)).then(fn=>detailFrame=fn).catch(err=>console.warn('Se conserva la malla inicial',err));
+ import('./detalle.js?v=4').then(({details})=>details(renderer,model,base,meta)).then(fn=>detailFrame=fn).catch(err=>console.warn('Se conserva la malla inicial',err));
 }
 if(!apple)streamDetail();
 else for(const id of ['play','marker'])$(id).addEventListener('click',streamDetail,{once:true});

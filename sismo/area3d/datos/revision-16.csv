@@ -1,0 +1,17 @@
+﻿Sector;Superficie cubierta ha;Triángulos;Frentes revisados;Frentes con alineación acumulada;Frentes con juntas corregidas;Juntas corregidas;Triángulos UV fuera de rango antes;UV fuera de rango después;Huellas interiores;Huellas con respuesta (bajo);Huellas con respuesta (medio);Huellas con respuesta (fuerte);Triángulos de base vinculados;Triángulos con respuesta asignada antes (nivel >0,15);Triángulos con respuesta asignada después (nivel >0,15);Huellas sin vínculo suficiente;Visor
+1;13.207;974663;7;5;2;36;49;0;2;2;2;2;174;4915;5064;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=1
+2;17.454;1376815;1453;649;156;2722;54;0;696;694;694;694;20674;716884;732688;14384, 14790;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=2
+3;17.459;1275215;1289;549;155;2850;43;0;660;655;655;655;19315;722180;736785;13485, 13533, 14071, 14072, 14085;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=3
+4;17.329;1358584;353;137;31;492;48;0;202;201;201;201;5578;171877;176258;11563;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=4
+5;14.456;1219421;664;317;72;1270;41;0;297;296;296;296;7703;369711;375302;13758;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=5
+6;17.459;1535445;1868;893;265;5286;62;0;834;833;833;833;20400;1031941;1046554;11864;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=6
+7;17.459;1421919;1503;735;189;3820;61;0;680;679;679;679;13856;918663;927506;10735;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=7
+8;17.07;1383053;1133;454;98;1782;53;0;627;627;627;627;16331;676164;688132;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=8
+9;15.691;1337129;999;501;142;2818;66;0;444;444;444;444;13680;612917;621602;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=9
+10;17.459;1433880;1477;753;274;6364;57;0;597;595;595;595;20768;987630;1000867;11024, 11701;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=10
+11;17.459;1361062;965;524;130;3182;43;0;433;433;433;433;17639;897732;907976;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=11
+12;16.797;1364525;1195;510;156;3118;45;0;595;595;595;595;16892;820220;831375;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=12
+13;16.909;1418995;492;252;83;1552;54;0;223;223;223;223;7063;278623;283015;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=13
+14;17.457;1504063;1769;865;281;5404;50;0;857;857;857;857;20374;1052187;1064631;;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=14
+15;17.429;1361519;1439;615;151;2930;34;0;715;714;714;714;23099;880114;896342;6701;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=15
+16;15.201;1232149;1433;538;127;2232;38;0;750;749;749;749;16569;787819;798726;5718;https://stevanjazziel-ui.github.io/geoportal-riobamba/sismo/area3d/?sector=16

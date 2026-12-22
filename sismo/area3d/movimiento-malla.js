@@ -21,6 +21,15 @@ export function assignInferredMotion(buffer,structureIds,inferredMesh,parcelCoun
   return col>=0&&row>=0&&col<width&&row<height?grid[row*width+col]:0;
  }
  for(let i=0;i<a.length;i+=24){
+  // Fit an outlying triangle as a unit. Clamping each corner separately
+  // can collapse all three samples onto the same atlas border.
+  for(let c=i+3;c<=i+4;c++){
+   const lo=Math.min(a[c],a[c+8],a[c+16]),hi=Math.max(a[c],a[c+8],a[c+16]);
+   if(lo>=0&&hi<=1)continue;
+   const span=hi-lo;
+   const start=Math.max(0,Math.min(1-span,lo));
+   for(let k=c;k<=c+16;k+=8)a[k]=start+(a[k]-lo)/Math.max(1,span);
+  }
   const previousProfile=a[i+5];
   if(previousProfile>=0&&a[i+7]>=0&&Math.max(a[i+6],a[i+14],a[i+22])>.15)structureIds.add(a[i+7]);
   const x=(a[i]+a[i+8]+a[i+16])/3,y=(a[i+1]+a[i+9]+a[i+17])/3;
@@ -54,7 +63,17 @@ export function assignInferredMotion(buffer,structureIds,inferredMesh,parcelCoun
   const [profile,ground,roof]=rows[id-1];
   const top=Math.max(a[i+2],a[i+10],a[i+18])-ground;
   const priorLevel=Math.max(a[i+6],a[i+14],a[i+22]);
-  if(top<1.4)continue;
+  // Lower parts of a wall were left attached to ground even when its
+  // upper triangles already belonged to a building. Require a matching
+  // measured wall and keep sidewalks and unrelated ground out.
+  if(top<1.4){
+   if(!wall||top<.25||previousProfile>=0)continue;
+   const plane=planes[edgeGrid[cell]-1];
+   if(!plane||plane[0]!==id)continue;
+   const [,px,py,d,bias]=plane;
+   if(Math.abs(px*x+py*y-d-bias)>.85||
+      Math.abs(nx*px+ny*py)<.74*Math.hypot(nx,ny,nz))continue;
+  }
   if(previousProfile>=0&&priorLevel>.15&&floorLevel(profile,top,roof)<=.15)continue;
   structureIds.add(parcelCount+id-1);
   for(let k=i;k<i+24;k+=8){

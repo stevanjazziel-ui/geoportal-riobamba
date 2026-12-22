@@ -5,7 +5,7 @@ export async function details(renderer,model,base,meta){
  if(bytes.byteLength!==meta.samples*648*4||!renderer.capabilities.isWebGL2)throw Error('Datos de respuesta incompatibles');
  const bank=new T.DataTexture(new Uint16Array(bytes),meta.samples,648,T.RGFormat,T.HalfFloatType);
  bank.needsUpdate=true;
- const worker=new Worker(new URL('./detalle-worker.js?v=3',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./detalle-worker.js?v=4',import.meta.url),{type:'module'});
  const clock={value:0},group=new T.Group();
  model.add(group);
  const cache=new Map(),waiting=new Set(),errors=new Map();

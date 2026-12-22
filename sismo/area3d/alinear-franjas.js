@@ -62,7 +62,26 @@ function panel(source,offset,chart,width,height,out,dst){
  }
  return dst;
 }
+// The return between glass and parapet has physical depth but was
+// sampling just one texture row. Sample the narrow strip on the wall
+// side of the seam, preserving every original panel ID.
+export function mapReturns(buffer){
+ const a=new Float32Array(buffer);
+ for(let i=0;i+47<a.length;i+=48){
+  if(Math.abs(a[i+4]-a[i+20])>1e-7||Math.abs(a[i+2]-a[i+18])>1e-5)continue;
+  const depth=Math.hypot(a[i+16]-a[i+8],a[i+17]-a[i+9]);
+  if(depth<.01||depth>.21)continue;
+  const next=i+48;
+  if(next+47>=a.length||a[next+7]!==a[i+7]||Math.abs(a[next+4]-a[i+4])>1e-6)continue;
+  const dz=a[next+18]-a[next+2],span=a[next+4]-a[next+20];
+  if(dz<=0||span<=0)continue;
+  const dv=Math.min(a[next+4],depth*span/dz);
+  for(const k of [20,36,44])a[i+k]-=dv;
+ }
+ return buffer;
+}
 export function alignFacade(buffer,gltf,patches){
+ mapReturns(buffer);
  if(!patches)return buffer;
  const [width,height,charts]=patches,source=new Float32Array(buffer);
  function write(out){

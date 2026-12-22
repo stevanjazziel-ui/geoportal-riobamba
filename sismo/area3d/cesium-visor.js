@@ -1,11 +1,11 @@
-import {alignFacade} from './alinear-franjas.js?v=3';
+import {alignFacade} from './alinear-franjas.js?v=4';
 const facadeAlignment=fetch('datos/alineacion-piloto28.json').then(r=>{
  if(!r.ok)throw Error('Alineación pendiente');
  return r.json();
 }).catch(()=>fetch('datos/alineacion-franjas.json?v=1').then(r=>r.json()).catch(()=>({})));
 const mobileAR=document.documentElement.classList.contains('ra');
 let startAR;
-import {assignInferredMotion,floorLevel} from './movimiento-malla.js?v=1';
+import {assignInferredMotion,floorLevel} from './movimiento-malla.js?v=2';
 import {dataResponse} from '../datos-web.js?v=sectores2';
 import {photoFilter,photographicDetail,restoredTexture} from './acabado.js?v=9';
 import {initializeRectification,rectifyMesh} from './rectificar.js?v=fachadas-y-cubiertas2';
@@ -174,7 +174,7 @@ let roofReferenceCoverage=0;
 async function loadInferredMesh(){
  const [meta,grid,types,edge,planes,fringe,coverage,facade,allFacades,roofReference]=await Promise.all([
   fetch('datos/huellas-piloto-v3.json?v=5'),fetch('datos/huellas-piloto.grid.gz?v=2'),fetch('../edificios/datos/tipologias.json?v=3'),
-  fetch('datos/fachadas-rectificadas.grid.gz?v=1'),fetch('datos/fachadas-rectificadas.json?v=1'),fetch('datos/huellas-borde.grid.gz?v=1'),fetch('datos/cobertura-mejorada.json?v=5'),
+  fetch('datos/fachadas-rectificadas.grid.gz?v=1'),fetch('datos/fachadas-rectificadas.json?v=1'),fetch('datos/huellas-borde.grid.gz?v=1'),fetch('datos/cobertura-mejorada.json?v=6'),
   fetch('datos/frentes-cordovez/referencia.json?v=1'),fetch('datos/frentes-piloto/manifest.json?v=1'),
   fetch('datos/cubiertas-piloto.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null)
  ]);
@@ -511,6 +511,31 @@ async function initViewer(){C.Ion.defaultAccessToken='';viewer=new C.Viewer('vie
  viewer.screenSpaceEventHandler.setInputAction(event=>{if(!viewer.scene.pickPositionSupported)return;const picked=viewer.scene.pick(event.position);if(!picked?.primitive?.__node)return;const world=viewer.scene.pickPosition(event.position);if(!world)return;const cart=C.Cartographic.fromCartesian(world),utm=window.proj4('EPSG:4326','EPSG:32717',[C.Math.toDegrees(cart.longitude),C.Math.toDegrees(cart.latitude)]);const candidate=parcelAt(utm[0]-catalog.origin_utm_m[0]-ground[0]*amp,utm[1]-catalog.origin_utm_m[1]-ground[1]*amp);if(candidate)selectParcel(candidate);else $('selected-note').textContent='Sin predio catastral asignado en este punto. La malla acompaña al suelo.';},C.ScreenSpaceEventType.LEFT_CLICK);cameraCity();new ResizeObserver(scheduleLod).observe($('viewport'));}
 function fromLocal(e,n,up){const [lon,lat]=window.proj4('EPSG:32717','EPSG:4326',[e+catalog.origin_utm_m[0],n+catalog.origin_utm_m[1]]);return C.Cartesian3.fromDegrees(lon,lat,geo.ellipsoidal_origin_m+up);}
 function lookAt(center,range,pitch=-45,heading=0){viewer.camera.lookAt(center,new C.HeadingPitchRange(C.Math.toRadians(heading),C.Math.toRadians(pitch),range));viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);scheduleLod();}
+function openPilotGrid(params){
+ const grid=$('sector-grid'),output=$('sector-report');
+ if(!grid||mobileAR)return;
+ fetch('datos/revision-16.json?v=30').then(r=>r.json()).then(rows=>{
+  for(const row of rows){
+   const button=document.createElement('button');
+   button.type='button';button.textContent=String(row.sector).padStart(2,'0');
+   button.setAttribute('aria-label','Ver sector '+row.sector);
+   button.setAttribute('aria-pressed','false');
+   button.onclick=()=>{
+    for(const b of grid.children)b.setAttribute('aria-pressed',String(b===button));
+    const [x,y]=row.center;
+    lookAt(fromLocal(x,y,18),620,-64,40.887);
+    const n=v=>v.toLocaleString('es-EC');
+    output.textContent='Sector '+button.textContent+' · '+n(row.ha)+' ha cubiertas. '+n(row.fronts)+' frentes revisados y '+n(row.joins)+' juntas corregidas. Huellas con respuesta en bajo, medio y fuerte: '+n(row.bajo)+' de '+n(row.footprints)+'.';
+    if(row.unmatched.length)output.textContent+=' Sin vínculo suficiente: '+row.unmatched.join(', ')+'.';
+   };
+   grid.append(button);
+   if(Number(params.get('sector'))===row.sector){
+    grid.closest('details').open=true;
+    button.click();
+   }
+  }
+ }).catch(()=>{output.textContent='No se pudo cargar el resumen. Consulta la tabla descargable.';});
+}
 function cameraCity(){lookAt(fromLocal(0,0,25),Math.max(catalog.bounds_local_m[2]-catalog.bounds_local_m[0],catalog.bounds_local_m[3]-catalog.bounds_local_m[1])*1.9,-52,0);}
 function cameraRegional(){lookAt(C.Cartesian3.fromDegrees(-78.70,-1.60,3200),65000,-32,5);}
 function focusParcel(p){quality='alto';$('quality').value=quality;scheduleLod();lookAt(fromLocal(p.center[0],p.center[1],p.ground_y+(p.floors??2)*1.5),72,-19,0);}
@@ -608,7 +633,7 @@ async function loadTile(id){
   const [geometry,photo]=await Promise.all([
    bufferResponse.arrayBuffer().then(buffer=>{
     const assigned=assignInferredMotion(buffer,structureIds,inferredMesh,catalog.parcels.length,facadeReference);
-    const key=(roofReferenceCoverage?'sector-revision5-':'sector-sin-cubiertas-revision5-')+(nearFacade?(reconstructedFacade?'frentes-v1-':'sin-frentes-'):'')+id;
+    const key=(roofReferenceCoverage?'sector-revision6-':'sector-sin-cubiertas-revision6-')+(nearFacade?(reconstructedFacade?'frentes-v1-':'sin-frentes-'):'')+id;
     const [targetEast,targetNorth]=orangeRoofView.center;
     const orangeRoof=Math.hypot(east-targetEast,-south-targetNorth)<node.radius+13;
     return rectifyMesh(key,nearFacade?removeReplacedFacade(assigned):assigned,{stride:8,orangeRoof});
@@ -766,7 +791,7 @@ const paths=['catalogo.json','movimiento.json','respuestas.bin','danos/resultado
 };$('reset').onclick=()=>{destructionFocus=null;collapseDemo=-1;demonstration=null;demoPending=false;pause();$('damage-final').checked=false;time=0;lastSummary=-1;update();$('status').textContent='Inicio restaurado · lesiones y desprendimientos en cero';};$('time').oninput=e=>{const requestedTime=Number(e.target.value);pause();time=requestedTime;update();};$('amplification').onchange=e=>{amp=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amp;update();};$('speed').onchange=e=>speed=Number(e.target.value);$('quality').onchange=e=>{quality=e.target.value;scheduleLod();};$('overview').onclick=()=>{wholePilotPlayback=true;cameraCity();update();};$('regional').onclick=cameraRegional;$('relief').onchange=e=>{viewer.scene.verticalExaggeration=Number(e.target.value);};$('basemap').onchange=e=>window.RiobambaBackground.setMode(e.target.value);$('pilot').onclick=()=>{const p=catalog.parcels.find(p=>p.id==='K-2070');selectParcel(p);focusParcel(p);};$('focus').onclick=()=>selected&&focusParcel(selected);$('find').onclick=find;$('search').onkeydown=e=>{if(e.key==='Enter')find();};$('matches').onchange=e=>{const p=catalog.parcels[Number(e.target.value)];selectParcel(p);focusParcel(p);};$('strong-part').onclick=()=>{const record=groundRecords[scenario.id]?.groups[groupAt(-1)],ae=record?.ae_unit_g??motion.acceleration_e_unit_g,an=record?.an_unit_g??motion.acceleration_n_unit_g;let peak=0;for(let i=1;i<motion.samples;i++)if(Math.hypot(ae[i],an[i])>Math.hypot(ae[peak],an[peak]))peak=i;time=Math.max(0,peak*motion.dt_s-1);update();play();};for(const id of ['damage-enabled','damage-final','cracks','debris','collapse','damage-contrast'])$(id).onchange=()=>{lastSummary=-1;update();};$('collapse-demo').onclick=demonstrateCollapse;$('scenario-collapse').onclick=focusScenarioCollapse;$('export').onclick=exportState;$('damage-export').onclick=exportDamage;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});const report=inferredMesh.coverage;$('coverage').textContent+=' '+report.inside_with_motion.toLocaleString('es')+' de '+report.centers_inside_source_outline.toLocaleString('es')+' huellas con centro dentro de la malla tienen movimiento calculado en los tres escenarios. '+report.unmatched_centers_inside_source_outline+' sin correspondencia elevada suficiente. '+report.unmatched_centers_outside_source_outline.toLocaleString('es')+' sin respuesta fuera de la cobertura fotogramétrica.';if(roofReferenceCoverage)$('coverage').textContent+=' '+roofReferenceCoverage.toLocaleString('es')+' huellas con planos de cubierta estimados a partir de la malla.';if(facadeManifest)$('coverage').textContent+=' '+facadeManifest.accepted.toLocaleString('es')+' frentes ortofotográficos reconstruidos.';if(facadeManifest)void facadeAlignment.then(files=>{
  const count=Object.values(files).reduce((sum,file)=>sum+file[2].length,0);
  if(count)$('coverage').textContent+=' Alineación de textura disponible en '+count.toLocaleString('es')+' frentes de la vista cercana.';
-});const linkOptions=new URLSearchParams(location.search);loadCase(mobileAR?'fuerte':(['bajo','medio','fuerte'].includes(linkOptions.get('escenario'))?linkOptions.get('escenario'):'medio'));if(!mobileAR&&linkOptions.get('fachada')==='cordovez'&&facadeReference){const p=inferredMesh.rows[facadeReference.source_footprints[0]-1];lookAt(fromLocal(p[7],p[8],p[1]+7),48,-13,40);}if(!mobileAR&&linkOptions.has('huella')){
+});const linkOptions=new URLSearchParams(location.search);loadCase(mobileAR?'fuerte':(['bajo','medio','fuerte'].includes(linkOptions.get('escenario'))?linkOptions.get('escenario'):'medio'));openPilotGrid(linkOptions);if(!mobileAR&&linkOptions.get('fachada')==='cordovez'&&facadeReference){const p=inferredMesh.rows[facadeReference.source_footprints[0]-1];lookAt(fromLocal(p[7],p[8],p[1]+7),48,-13,40);}if(!mobileAR&&linkOptions.has('huella')){
  const id=Number(linkOptions.get('huella')),row=inferredMesh.rows[id-catalog.parcels.length],parcel=catalog.parcels[id];
  if(id===9907&&linkOptions.get('fachada')==='azul')lookAt(fromLocal(-581.43,-116.95,21.77),32,-17,220.19);
  else if(id===10513&&linkOptions.get('fachada')==='franjas')lookAt(fromLocal(-213.63,-88.78,23.72),43,-16,40.45);
