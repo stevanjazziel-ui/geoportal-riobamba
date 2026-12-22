@@ -287,15 +287,41 @@ function applyFacadeGroup(entry,active){
  for(const edge of entry.definition.edges)facadeMask[edge*4]=active?255:0;
  return true;
 }
-async function facadeAsset(url){
+// A successful HTTP response may still contain an incomplete photograph.
+async function validPhoto(blob){
+ if(!blob.size)return false;
+ try{
+  if(typeof createImageBitmap==='function'){
+   const bitmap=await createImageBitmap(blob);
+   const ok=bitmap.width>1&&bitmap.height>1;
+   bitmap.close();return ok;
+  }
+  const url=URL.createObjectURL(blob);
+  try{const img=new Image();img.src=url;await img.decode();return img.naturalWidth>1;}
+  finally{URL.revokeObjectURL(url);}
+ }catch(_){return false;}
+}
+async function facadeAsset(url,retry=false){
  facadeAssetCache??=window.caches?.open('riobamba-frentes-ortofotograficos-v1').catch(()=>null)??Promise.resolve(null);
  const store=await facadeAssetCache;
- try{const saved=await store?.match(url);if(saved)return saved;}catch(_){}
+ const photo=/[.](jpg|jpeg|webp|png)$/i.test(new URL(url).pathname);
+ if(!retry)try{
+  const saved=await store?.match(url);
+  if(saved){
+   if(!photo||await validPhoto(await saved.clone().blob()))return saved;
+   await store.delete(url);retry=true;
+  }
+ }catch(_){}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
  try{
-  const response=await fetch(url,{cache:'force-cache',signal:controller.signal});
+  const response=await fetch(url,{cache:retry?'reload':'force-cache',signal:controller.signal});
   if(!response.ok)throw Error('Recurso fotográfico pendiente');
-  const result=new Response(await response.blob(),{headers:response.headers});
+  const blob=await response.blob();
+  if(photo&&!await validPhoto(blob)){
+   if(!retry)return facadeAsset(url,true);
+   throw Error('Fotografía de fachada incompleta');
+  }
+  const result=new Response(blob,{headers:response.headers});
   if(store)void store.put(url,result.clone()).catch(()=>{});
   return result;
  }finally{clearTimeout(timer);}
@@ -500,7 +526,7 @@ function updateDamageUI(){const idx=$('damage-final').checked?motion.samples-1:M
  const title=document.createElement('p');title.className='damage-caption';title.textContent='Estado más probable: '+names[value.state];const note=document.createElement('p');note.className='small';note.textContent=value.typology+' supuesto · deriva media acumulada '+(value.drift*100).toFixed(3)+' %';$('damage-probabilities').append(title,note);
  value.probabilities.forEach((v,i)=>{const row=document.createElement('div');row.className='probability-row';const label=document.createElement('span'),bar=document.createElement('progress'),n=document.createElement('span');label.textContent=i===0?'Sin daño':names[i];bar.max=1;bar.value=v;bar.style.accentColor=colors[i];n.textContent=(v*100).toFixed(1)+' %';row.append(label,bar,n);$('damage-probabilities').append(row);});
  const caption=document.createElement('p');caption.className='small';caption.textContent='Comparación final del mismo predio';$('damage-comparison').append(caption);for(const s of motion.scenarios){const d=damageAt(selected.profile,s.id,true),card=document.createElement('div');card.className='damage-card';const title=document.createElement('strong');title.textContent=s.label+': '+names[d.state];const p=document.createElement('div');p.textContent='P(moderado o mayor) '+(d.probabilities.slice(2).reduce((a,b)=>a+b,0)*100).toFixed(1)+' % · deriva media '+(d.drift*100).toFixed(3)+' %';card.append(title,p);$('damage-comparison').append(card);}}
-async function initViewer(){C.Ion.defaultAccessToken='';viewer=new C.Viewer('viewport',{...(mobileAR?{contextOptions:{webgl:{alpha:true}},orderIndependentTranslucency:false,msaaSamples:1}:{}),baseLayer:false,baseLayerPicker:false,geocoder:false,timeline:false,animation:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,requestRenderMode:false,shadows:false,shouldAnimate:false});viewer.useBrowserRecommendedResolution=false;viewer.resolutionScale=Math.min(1.25,1.85/(devicePixelRatio||1),Math.sqrt(4200000/Math.max(1,innerWidth*innerHeight))/(devicePixelRatio||1));viewer.scene.globe.depthTestAgainstTerrain=true;viewer.scene.globe.enableLighting=false;viewer.scene.skyAtmosphere.show=true;viewer.scene.fog.enabled=true;viewer.scene.globe.baseColor=C.Color.fromCssColorString('#8c9c7e');viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;viewer.scene.screenSpaceCameraController.maximumZoomDistance=300000;viewer.camera.percentageChanged=.04;viewer.camera.moveStart.addEventListener(()=>{cameraMoving=true;});viewer.camera.moveEnd.addEventListener(()=>{cameraMoving=false;scheduleLod();if(!playing&&shader)update();});viewer.scene.renderError.addEventListener((scene,error)=>{errorCount++;$('status').textContent='Error de renderizado: '+error.message;});
+async function initViewer(){C.Ion.defaultAccessToken='';viewer=new C.Viewer('viewport',{...(mobileAR?{contextOptions:{webgl:{alpha:true}},orderIndependentTranslucency:false,msaaSamples:1}:{}),baseLayer:false,baseLayerPicker:false,geocoder:false,timeline:false,animation:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,fullscreenButton:false,infoBox:false,selectionIndicator:false,requestRenderMode:false,shadows:false,shouldAnimate:false});viewer.useBrowserRecommendedResolution=false;viewer.resolutionScale=Math.min(1.25,1.85/(devicePixelRatio||1),Math.sqrt(4200000/Math.max(1,innerWidth*innerHeight))/(devicePixelRatio||1));viewer.scene.globe.depthTestAgainstTerrain=true;viewer.scene.globe.enableLighting=false;viewer.scene.skyAtmosphere.show=true;viewer.scene.fog.enabled=true;viewer.scene.globe.baseColor=C.Color.fromCssColorString('#8c9c7e');viewer.scene.screenSpaceCameraController.minimumZoomDistance=35;viewer.scene.screenSpaceCameraController.maximumZoomDistance=300000;viewer.camera.percentageChanged=.04;viewer.camera.moveStart.addEventListener(()=>{cameraMoving=true;});viewer.camera.moveEnd.addEventListener(()=>{cameraMoving=false;lodRetries=0;scheduleLod();if(!playing&&shader)update();});viewer.scene.renderError.addEventListener((scene,error)=>{errorCount++;$('status').textContent='Error de renderizado: '+error.message;});
  if(!mobileAR&&!kn)void window.RiobambaBackground.connect(viewer,C);
  if(kn){
   const scene=viewer.scene;
@@ -612,19 +638,30 @@ function tile(id){
  tileLoads.set(id,task);
  return task;
 }
-async function meshResource(path){
+async function meshResource(path,retry=false){
  if(!meshCache)meshCache=cachesAvailable()?window.caches.open(meshFiles).catch(()=>null):Promise.resolve(null);
  const storage=await meshCache;
  const key=new URL('../'+path,location.href);
  key.searchParams.set('revision','e8055213');
- if(storage){
-  try{const saved=await storage.match(key);if(saved)return saved;}catch(_){}
+ const photo=path.startsWith('t/');
+ if(storage&&!retry){
+  try{
+   const saved=await storage.match(key);
+   if(saved){
+    if(!photo||await validPhoto(await saved.clone().blob()))return saved;
+    await storage.delete(key);retry=true;
+   }
+  }catch(_){}
  }
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),30000);
  try{
-  const response=await dataResponse(path,{signal:controller.signal,cache:'force-cache'});
+  const response=await dataResponse(path,{signal:controller.signal,cache:retry?'reload':'force-cache'});
   const blob=await response.blob();
+  if(photo&&!await validPhoto(blob)){
+   if(!retry)return meshResource(path,true);
+   throw Error('Fotografía incompleta: '+path);
+  }
   if(storage)void storage.put(key,new Response(blob,{headers:{'Content-Type':blob.type}})).catch(()=>{});
   return new Response(blob,{headers:{'Content-Type':blob.type}});
  }finally{clearTimeout(timer);}
@@ -655,7 +692,12 @@ async function loadTile(id){
     const orangeRoof=Math.hypot(east-targetEast,-south-targetNorth)<node.radius+13;
     return rectifyMesh(key,nearFacade?removeReplacedFacade(assigned):assigned,{stride:8,orangeRoof});
    }),
-   textureResponse.blob().then(blob=>restoredTexture(id,new Blob([blob],{type:'image/jpeg'})))
+   textureResponse.blob().then(async blob=>{
+    const original=new Blob([blob],{type:'image/jpeg'});
+    if(kn)return original;
+    const restored=await restoredTexture(id,original);
+    return restored===original||await validPhoto(restored)?restored:original;
+   })
   ]);
   // Recompute levels after rectifying geometry, including cached tiles.
   const vertices=new Float32Array(geometry);
@@ -680,6 +722,7 @@ async function loadTile(id){
   });
   urls.forEach(u=>URL.revokeObjectURL(u));photoFilter(model,viewer.scene);
   const entry={model,anchors:[],structureIds,radius:nodes.get(id).radius,vertices:nodes.get(id).vertices,used:performance.now()};
+  entry.bytes=(model.statistics?.texturesByteLength||photo.size*8)+(model.statistics?.geometryByteLength||encoded.byteLength);
   cache.set(id,entry);
   return entry;
  }catch(error){
@@ -719,14 +762,36 @@ function showCoverage(ids){
  if(meshClipping&&!viewer.scene.globe.clippingPolygons)viewer.scene.globe.clippingPolygons=meshClipping;
  update();
 }
-function detailCoverage(id,needed,targets){
+// Preserve the previous disjoint cut in each unfinished branch. A new
+// sibling must not demote all ready descendants back to the root texture.
+function detailCoverage(id,needed,targets,previous){
  if(!needed.has(id))return [];
  if(!targets.has(id)){
   const children=nodes.get(id).children.filter(child=>needed.has(child));
-  const parts=children.map(child=>detailCoverage(child,needed,targets));
+  const parts=children.map(child=>detailCoverage(child,needed,targets,previous));
   if(children.length&&parts.every(part=>part!==null))return parts.flat();
+  if(previous.has(id)&&!previous.get(id).includes(id)){
+   const ready=parts.flat().filter(v=>v!==null);
+   if(ready.length)return ready;
+  }
  }
+ if(targets.has(id)&&cache.has(id))return [id];
+ if(previous.has(id))return previous.get(id);
  return cache.has(id)?[id]:null;
+}
+function releaseHiddenModels(protectedIds){
+ if(mobileAR)return;
+ const budget=(navigator.deviceMemory<=4?256:512)*1024*1024;
+ let bytes=0;
+ for(const entry of cache.values())bytes+=entry.bytes;
+ if(bytes<=budget)return;
+ const visible=new Set(visibleIds);
+ for(const [id,entry] of [...cache].sort((a,b)=>a[1].used-b[1].used)){
+  if(bytes<=budget)break;
+  if(id===catalog.root||visible.has(id)||protectedIds.has(id))continue;
+  viewer.scene.primitives.remove(entry.model);
+  bytes-=entry.bytes;cache.delete(id);
+ }
 }
 function detailReady(){
  if(mobileAR){
@@ -753,8 +818,16 @@ async function refreshLod(){
  // Queue complete ancestor branches first. Previously loaded models are reused.
  for(const id of wanted){let current=id;while(current!==undefined){needed.add(current);if(current===catalog.root)break;current=parents.get(current);}}
  function publish(){
-  if(version!==lodVersion)return;
-  const coverage=detailCoverage(catalog.root,needed,targets);
+  if(version!==lodVersion||cameraMoving)return;
+  const previous=new Map();
+  for(const visible of visibleIds){
+   for(let ancestor=visible;ancestor!==undefined;ancestor=parents.get(ancestor)){
+    if(!previous.has(ancestor))previous.set(ancestor,[]);
+    previous.get(ancestor).push(visible);
+    if(ancestor===catalog.root)break;
+   }
+  }
+  const coverage=detailCoverage(catalog.root,needed,targets,previous);
   if(coverage?.length)showCoverage(coverage);
  }
  const depth=id=>{let level=0;while(id!==catalog.root&&parents.has(id)){level++;id=parents.get(id);}return level;};
@@ -784,10 +857,14 @@ async function refreshLod(){
     $('error').textContent='No se pudo cargar el piloto. Recarga la página con una conexión estable.';
     document.querySelector('.spinner').style.display='none';
    }
-   if(lodRetries<2){lodRetries++;lodRetryTimer=setTimeout(()=>{lodRetryTimer=null;scheduleLod();},2500*lodRetries);}
+   if(lodRetries<5){
+    clearTimeout(lodRetryTimer);
+    lodRetries++;
+    lodRetryTimer=setTimeout(()=>{lodRetryTimer=null;scheduleLod();},Math.min(20000,1500*2**(lodRetries-1)));
+   }
   }
  }catch(error){$('tiles-info').textContent='Se conserva la cobertura disponible: '+error.message;}
- finally{lodBusy=false;}
+ finally{releaseHiddenModels(version===lodVersion?targets:new Set());lodBusy=false;}
 }
 function selectParcel(p){selected=p;$('selected-title').textContent=p.id+' · manzana '+p.block;$('focus').disabled=false;$('properties').replaceChildren();for(const [k,v] of [['Capa',p.layer==='plataforma_k'?'Plataforma K':'Plataforma Ñ'],['Pisos catastrales',p.floors??'Sin dato utilizable'],['Suelo preliminar',spatialSites?.sites[p.index]?.profile_nec??'Sin zonificacion'],['Vs30 estimado',spatialSites?.sites[p.index]?.vs30_estimated_m_s?spatialSites.sites[p.index].vs30_estimated_m_s+' m/s':'Indeterminado'],['Respuesta supuesta',p.family??'Sin asignar'],['Período E / N',p.profile>=0?p.period_e_s.toFixed(2)+' / '+(p.period_e_s*1.18).toFixed(2)+' s':'—'],['Daño: tipo supuesto',p.profile<0?'Sin asignar':p.floors<=3?'C1L · bajo código':p.floors<=7?'C1M · bajo código':'C1H · bajo código']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('properties').append(dt,dd);}$('selected-note').textContent=p.profile>=0?'Tipología y fragilidad supuestas. Las probabilidades no acreditan el daño real ni la seguridad del inmueble.':'Sin pisos registrados. Las superficies elevadas vinculadas a huellas auxiliares utilizan una tipología estimada.';if(spatialSites?.sites[p.index]?.vs30_estimated_m_s===null)$('selected-note').textContent+=' Suelo indeterminado: movimiento calculado con referencia D250, no asignacion geotecnica.';if(spatialSites?.mesh_coverage&&!spatialSites.mesh_coverage.present[p.index])$('selected-note').textContent+=' Este predio no tiene geometria en la malla detallada disponible.';if(outline)viewer.entities.remove(outline);const positions=p.rings[0].map(([e,n])=>fromLocal(e,n,p.ground_y+.5));outline=viewer.entities.add({polyline:{positions,width:2,material:C.Color.GOLD,depthFailMaterial:C.Color.GOLD,clampToGround:false}});update();}
 function find(){const query=$('search').value.trim().toUpperCase();if(!query)return;const pool=kn?catalog.parcels.filter(p=>kn.inside(...p.center)):catalog.parcels;const exact=pool.find(p=>p.id===query),matches=exact?[exact]:pool.filter(p=>p.id.includes(query)).slice(0,40);$('matches').replaceChildren();if(!matches.length){$('selected-note').textContent='Sin coincidencias para ese identificador.';return;}for(const p of matches){const o=document.createElement('option');o.value=p.index;o.textContent=p.id+' · '+(p.floors??'?')+' pisos';$('matches').append(o);}$('matches').hidden=matches.length<2;selectParcel(matches[0]);focusParcel(matches[0]);}
