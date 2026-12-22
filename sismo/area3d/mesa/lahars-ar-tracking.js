@@ -13,7 +13,7 @@ export async function useXR(view,overlay,events){
  let phase='surface',source,placed=false,latest=null,spaceAnchor=null,ticket=0;
  let reticle;
  function blockGesture(event){
-  if(events.zoomGesture()||event.target.closest('button,input,select,a,details'))event.preventDefault();
+  if(events.zoomGesture()||event.target.closest('button,input,select,a,details,poblacion-piloto'))event.preventDefault();
  }
  function cleanup(){
   overlay.removeEventListener('beforexrselect',blockGesture);

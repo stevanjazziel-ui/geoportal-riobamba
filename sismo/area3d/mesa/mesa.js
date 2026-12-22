@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {useXR,useMarker} from './lahars-ar-tracking.js?v=2';
+import {useXR,useMarker} from './lahars-ar-tracking.js?v=3';
 const $=id=>document.getElementById(id),stage=$('stage'),overlay=$('overlay');
 const status=text=>{$('hint').textContent=text;$('hint').hidden=!text;};
 const apple=!$('apple').hidden;
@@ -149,6 +149,7 @@ function movePivot(before,after,zoom,angle){
 }
 let prev;
 function gesture(e){
+ if(e.target.closest('poblacion-piloto'))return;
  if(e.type==="touchstart"&&!e.target.closest("a,button"))streamDetail();
  const [a,b]=e.touches;
  touching=Boolean(b);

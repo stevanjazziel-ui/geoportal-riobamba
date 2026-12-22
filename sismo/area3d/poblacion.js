@@ -12,6 +12,8 @@ const labels=['Moderado o mayor','Extenso o mayor','Colapso ilustrativo'];
 const keys=['moderate_or_more','extensive_or_more','collapse'];
 let scenario=new URLSearchParams(location.search).get('escenario')??'fuerte';
 if(!report.cases[scenario])scenario='fuerte';
+const thresholdParam=new URLSearchParams(location.search).get('umbral');
+if(['moderate','extensive','collapse'].includes(thresholdParam))$('threshold').value=thresholdParam;
 function render(){
  const current=report.cases[scenario];
  for(const b of $('scenarios').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.case===scenario);
