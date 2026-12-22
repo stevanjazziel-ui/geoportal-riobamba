@@ -615,9 +615,30 @@ function openPilotGrid(params){
 function platformCamera(which=0){
  if(which===1)return lookAt(fromLocal(-163.31,73.66,20.96),89,-20,40.42);
  if(which===2)return lookAt(fromLocal(384.87,-481.06,15.97),67,-19,40.9);
- const [x,y,X,Y]=kn.bounds[0],aspect=viewer.scene.canvas.clientWidth/Math.max(1,viewer.scene.canvas.clientHeight);
- const range=1.22*Math.max(X-x,(Y-y)*.95*aspect)/Math.min(aspect,1);
- lookAt(fromLocal((x+X)/2,(y+Y)/2,15),range,-60,0);
+ // Fit the actual perimeter in perspective, including the near edge and rooftops.
+ const canvas=viewer.scene.canvas;
+ const aspect=Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+ const tanY=Math.tan(viewer.camera.frustum.fovy/2),tanX=tanY*aspect;
+ const pitch=C.Math.toRadians(aspect>2?35:aspect>1.3?48:68);
+ const sin=Math.sin(pitch),cos=Math.cos(pitch);
+ const [x,y,X,Y]=kn.bounds[0],cx=(x+X)/2,cy=(y+Y)/2;
+ let best;
+ for(let heading=-90;heading<=90;heading+=5){
+  const a=C.Math.toRadians(heading),c=Math.cos(a),s=Math.sin(a);
+  let left=-Infinity,right=Infinity,top=-Infinity,bottom=Infinity;
+  for(const poly of kn.rings)for(const [px,py] of poly[0]){
+   const h=(px-cx)*c-(py-cy)*s,forward=(px-cx)*s+(py-cy)*c;
+   for(const z of [-20,42]){
+    const v=forward*sin+z*cos,d=forward*cos-z*sin;
+    left=Math.max(left,h-d*tanX*.93);right=Math.min(right,h+d*tanX*.93);
+    top=Math.max(top,v-d*tanY*.88);bottom=Math.min(bottom,v+d*tanY*.88);
+   }
+  }
+  const distance=Math.max((left-right)/(2*tanX*.93),(top-bottom)/(2*tanY*.88));
+  const u=(left+right)/2,v=(top+bottom)/2;
+  if(!best||distance<best.distance)best={distance,heading,e:cx+u*c+v*sin*s,n:cy-u*s+v*sin*c,z:20+v*cos};
+ }
+ lookAt(fromLocal(best.e,best.n,best.z),best.distance,-C.Math.toDegrees(pitch),best.heading);
 }
 function cameraCity(){if(kn)return platformCamera();lookAt(fromLocal(0,0,25),Math.max(catalog.bounds_local_m[2]-catalog.bounds_local_m[0],catalog.bounds_local_m[3]-catalog.bounds_local_m[1])*1.9,-52,0);}
 function cameraRegional(){lookAt(C.Cartesian3.fromDegrees(-78.70,-1.60,3200),65000,-32,5);}
@@ -790,13 +811,13 @@ function desiredTiles(){const cam=viewer.camera,frustum=cam.frustum,culling=frus
  const length=Math.max(.01,C.Cartesian3.magnitude(eyeVector));
  const alignment=C.Cartesian3.dot(eyeVector,cam.directionWC)/length;
  const onAxis=alignment>0&&length*Math.sqrt(Math.max(0,1-alignment*alignment))<radius+distance*.16;
- const priority=pixels*(onAxis?2.4:1)*(distance<180?1.45:1);
+ const priority=kn&&!visible?0:pixels*(onAxis?2.4:1)*(distance<180?1.45:1);
  return {id,depth,visible,pixels,priority,vertices:n.vertices};}
- const cut=new Map([[catalog.root,info(catalog.root,0)]]);let total=nodes.get(catalog.root).vertices;for(let step=0;step<1500;step++){const candidates=[...cut.values()].filter(c=>!c.blocked&&c.depth<maxDepth&&c.visible&&(quality==='alto'?c.priority:c.pixels)>threshold&&nodes.get(c.id).children.length).sort((a,b)=>b.priority-a.priority);if(!candidates.length)break;const best=candidates[0],children=nodes.get(best.id).children.map(id=>info(id,best.depth+1)).filter(c=>c.visible),added=children.reduce((s,c)=>s+c.vertices,0);if(!children.length){best.blocked=true;continue;}if((total-best.vertices+added>budget||cut.size-1+children.length>limit)&&children.length>1){best.blocked=true;continue;}cut.delete(best.id);for(const c of children)cut.set(c.id,c);total+=added-best.vertices;}return [...cut.values()].sort((a,b)=>b.priority-a.priority).map(c=>c.id);}
+ const cut=new Map([[catalog.root,info(catalog.root,0)]]);let total=nodes.get(catalog.root).vertices;for(let step=0;step<1500;step++){const candidates=[...cut.values()].filter(c=>!c.blocked&&c.depth<maxDepth&&c.visible&&(quality==='alto'?c.priority:c.pixels)>threshold&&nodes.get(c.id).children.length).sort((a,b)=>b.priority-a.priority);if(!candidates.length)break;const best=candidates[0],children=nodes.get(best.id).children.map(id=>info(id,best.depth+1)).filter(c=>kn||c.visible),added=children.reduce((s,c)=>s+c.vertices,0);if(!children.length){best.blocked=true;continue;}if((total-best.vertices+added>budget||cut.size-1+children.length>limit)&&children.length>1){best.blocked=true;continue;}cut.delete(best.id);for(const c of children)cut.set(c.id,c);total+=added-best.vertices;}return [...cut.values()].sort((a,b)=>b.priority-a.priority).map(c=>c.id);}
 function scheduleLod(){lodQueued=true;lodVersion++;lodRequestedAt=performance.now();}
 function showCoverage(ids){
  const ordered=[...ids].sort((a,b)=>a-b);
- if(kn&&ordered.length&&!firstViewDone)endFirstView();
+ if(kn&&ordered.length&&!firstViewDone){endFirstView();$('loading').hidden=true;}
  if(ordered.join(',')===visibleIds.join(','))return;
  const active=new Set(ordered);
  // One disjoint hierarchy cut: never display a parent with a descendant.
@@ -818,7 +839,7 @@ function detailCoverage(id,needed,targets,previous){
   const children=nodes.get(id).children.filter(child=>needed.has(child));
   const parts=children.map(child=>detailCoverage(child,needed,targets,previous));
   if(children.length&&parts.every(part=>part!==null))return parts.flat();
-  if(previous.has(id)&&!previous.get(id).includes(id)){
+  if(!kn&&previous.has(id)&&!previous.get(id).includes(id)){
    const ready=parts.flat().filter(v=>v!==null);
    if(ready.length)return ready;
   }
@@ -877,14 +898,14 @@ async function refreshLod(){
   }
   const coverage=detailCoverage(catalog.root,needed,targets,previous);
   if(coverage?.length){
-   if(firstViewModel?.ready&&!coverage.includes(wanted[0])&&completed<pending.length&&!overviewPending)return;
+   if(firstViewModel?.ready&&coverage.length===1&&coverage[0]===catalog.root&&completed<pending.length&&!overviewPending)return;
    showCoverage(coverage);
   }
  }
  const depth=id=>{let level=0;while(id!==catalog.root&&parents.has(id)){level++;id=parents.get(id);}return level;};
  const pending=[...needed].filter(id=>!cache.has(id)).sort((a,b)=>depth(a)-depth(b));
  if(kn&&wanted.length){
-  const near=new Set(wanted.slice(0,4));
+  const near=new Set([...nodes.get(catalog.root).children,...wanted.slice(0,2)]);
   pending.sort((a,b)=>Number(near.has(b))-Number(near.has(a)));
  }
  let next=0,completed=0;
@@ -912,6 +933,7 @@ async function refreshLod(){
     $('error').textContent='No se pudo cargar el piloto. Recarga la página con una conexión estable.';
     document.querySelector('.spinner').style.display='none';
    }
+   if(kn&&!visibleIds.length&&lodRetries>=2)$('loading-title').textContent='Reintentando la descarga de la malla fotográfica…';
    if(lodRetries<5){
     clearTimeout(lodRetryTimer);
     lodRetries++;
@@ -935,10 +957,9 @@ function endFirstView(){
  if(firstViewShader){firstViewShader.destroy();firstViewShader=null;}
 }
 async function showFirstView(){
- const view=knOptions.get('vista');
- const name=view==='k'||view==='enie'?view:'general';
- const response=await fetch('datos/inicio-kn/'+name+'.glb.gz',{priority:'high'});
- if(!response.ok||firstViewDone)return;
+ const response=await fetch('datos/inicio-kn/general.glb.gz',{priority:'high'});
+ if(!response.ok)throw Error('Vista inicial no disponible');
+ if(firstViewDone)return;
  let bytes=new Uint8Array(await response.arrayBuffer());
  if(bytes[0]===31&&bytes[1]===139)bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
  if(firstViewDone)return;
@@ -969,7 +990,7 @@ async function init(){try{
  }
 if(knRequested&&!mobileAR){
  $('loading-title').textContent='Abriendo la malla fotográfica…';
- kn=await (await import('./recorte-kn.js?v=2')).pilotCut();
+ kn=await (await import('./recorte-kn.js?v=3')).pilotCut();
  catalog={origin_utm_m:[761513.7799693112,9815300.722874999]};
  geo={origin_wgs84:[-78.64951307444072,-1.6696129448826211],ellipsoidal_origin_m:2770.481508636476};
  createScene();
@@ -1018,7 +1039,7 @@ await initViewer();await loadReconstructedFacade();void loadRubble();for(const s
  else if(id===10513&&linkOptions.get('fachada')==='franjas')lookAt(fromLocal(-213.63,-88.78,23.72),43,-16,40.45);
  else if(Number.isInteger(id)&&row)lookAt(fromLocal(row[7],row[8],row[1]+row[2]*.42),Math.max(45,row[2]*3),-30,25);
  else if(Number.isInteger(id)&&parcel)focusParcel(parcel);
- }if(!mobileAR&&!kn&&linkOptions.get('fachada')==='techo-naranja'){const {center,range,pitch,heading}=orangeRoofView;lookAt(fromLocal(...center),range,pitch,heading);}$('loading').hidden=!mobileAR;$('play').disabled=false;if(!mobileAR&&new URLSearchParams(location.search).get('destruccion')==='fuerte'){loadCase('fuerte');focusScenarioCollapse();}$('tiles-info').textContent='Preparando cobertura inicial en segundo plano…';update();scheduleLod();requestAnimationFrame(frame);}catch(error){console.error(error);$('loading').hidden=false;$('error').textContent=error.message;document.querySelector('.spinner').style.display='none';}}
+ }if(!mobileAR&&!kn&&linkOptions.get('fachada')==='techo-naranja'){const {center,range,pitch,heading}=orangeRoofView;lookAt(fromLocal(...center),range,pitch,heading);}if(!kn)$('loading').hidden=!mobileAR;$('play').disabled=false;if(!mobileAR&&new URLSearchParams(location.search).get('destruccion')==='fuerte'){loadCase('fuerte');focusScenarioCollapse();}$('tiles-info').textContent='Preparando cobertura inicial en segundo plano…';update();scheduleLod();requestAnimationFrame(frame);}catch(error){console.error(error);$('loading').hidden=false;$('error').textContent=error.message;document.querySelector('.spinner').style.display='none';}}
 
 async function asset(path){
  const name=path.split('?')[0];

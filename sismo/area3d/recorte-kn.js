@@ -41,5 +41,5 @@ export async function pilotCut(){
   $('pilot').textContent='Fachada Ñ';$('pilot').onclick=()=>focus(2);
   $('extent-badge').textContent='K · Ñ PARCIAL';
  }
- return {pixels,inside,bounds,vertex,fragment,configure,tiles:new Set(nodes),groups:new Set(groups)};
+ return {rings,pixels,inside,bounds,vertex,fragment,configure,tiles:new Set(nodes),groups:new Set(groups)};
 }
