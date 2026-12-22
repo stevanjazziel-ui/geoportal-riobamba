@@ -289,6 +289,8 @@ async function main(){
   const allowed=subset?new Set(subset.platforms.flatMap(p=>p.ids)):null;
   if(subset){
     document.title=document.querySelector('h1').textContent='Riobamba · Plataformas K y Ñ';
+    const pilotLink=document.querySelector('a[href="../area3d/"]');
+    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&vista=k';pilotLink.textContent='Piloto fotográfico K y Ñ';}
     data.outline=subset.platforms.map(p=>p.ring);
     context.roads=subset.roads;
     context.focus=subset.platforms[0].center;
