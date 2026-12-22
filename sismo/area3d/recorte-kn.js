@@ -33,7 +33,7 @@ export async function pilotCut(read=fetch){
   const card=document.querySelector('poblacion-piloto');
   if(card){
    const note=document.createElement('p');note.className='small';
-   note.textContent='Población de todo el piloto, incluidas las zonas fuera del recorte.';card.before(note);
+   note.textContent='K y Ñ parcial · Residentes de manzanas completas con eventos dentro del recorte.';card.before(note);
   }
   $('viewport').setAttribute('aria-label','Malla fotográfica de K y la parte cubierta de Ñ');
   $('overview').textContent='K y Ñ';

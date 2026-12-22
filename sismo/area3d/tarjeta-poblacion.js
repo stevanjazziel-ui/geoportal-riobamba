@@ -1,4 +1,5 @@
-const reportURL=new URL('./datos/revision-derrumbes-poblacion.json?v=hist1797a',import.meta.url);
+const scope=new URLSearchParams(location.search).get('plataformas')==='k-enie'?'kn':'piloto';
+const reportURL=new URL('./datos/revision-derrumbes-poblacion.json?v=mc41',import.meta.url);
 const fmt=new Intl.NumberFormat('es-EC');
 const number=v=>v==null?'Sin dato':fmt.format(v);
 const names={bajo:'Bajo · Mw 6,5',medio:'Medio · Mw 7,2',fuerte:'Alto · Mw 8,0',historico:'Histórico 1797 · Mw 7,6'};
@@ -43,7 +44,7 @@ class PilotPopulation extends HTMLElement {
     </select></label>
     <div aria-live="polite" class="digits"><div id="total">Cargando datos censales…</div><div id="ages"></div></div>
     <p>INEC · Censo 2022. Se cuenta una vez a todos los residentes de cada manzana con daños simulados. Estas cifras no estiman víctimas ni ocupantes de los edificios.</p>
-    <p id="warn"></p>
+    <p id="band" style="color:#95eedc"></p><p id="warn"></p>
     <a target="_blank" rel="noopener">Ver manzanas y edades ↗</a>
    </article>
   </details>`;
@@ -61,10 +62,10 @@ class PilotPopulation extends HTMLElement {
  render(){
   const el=this.el,scenario=this.getAttribute('escenario')||'medio',threshold=el('select').value;
   const url=new URL('./poblacion.html',import.meta.url);
-  url.search=new URLSearchParams({escenario:scenario,umbral:threshold});
+  url.search=new URLSearchParams({escenario:scenario,umbral:threshold,scope});
   el('a').href=url.href;
   el('#case').textContent='Escenario '+names[scenario]+' · Resultado final';
-  const group=this.data?.cases[scenario];
+  const group=this.data?.[scope==='kn'?'kn':'cases']?.[scenario];
   if(!group)return;
   const d=group[keys[threshold]];
   el('summary b').textContent=number(d.population);
@@ -78,6 +79,9 @@ class PilotPopulation extends HTMLElement {
    age.textContent=label+' años';value.textContent=number(d.ages[i]);
    cell.append(age,value);return cell;
   }));
+  const sample=this.data.ensemble.cases[scenario][scope],q=sample[keys[threshold]],c=sample.collapse;
+  el('#band').textContent='4.096 simulaciones · P5–P95 de residentes para este umbral: '+number(q[0][1])+'–'+number(q[2][1])+'. Derrumbes en pantalla al finalizar: '+sample.shown+'. Mediana: '+c[1][0]+' (P5–P95: '+c[0][0]+'–'+c[2][0]+').';
+  if(scenario==='fuerte')el('#band').textContent+=' Mw 8 extrapolado. Duración significativa limitada a unos 46 s.';
   el('#warn').textContent=group.unmatched?number(group.unmatched)+' registros de daño del escenario sin manzana identificada.':'';
  }
 }

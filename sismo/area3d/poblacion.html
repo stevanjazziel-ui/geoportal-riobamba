@@ -10,12 +10,12 @@
 <div class="row" id="scenarios"><button data-case="bajo">Bajo · 6,5</button><button data-case="medio">Medio · 7,2</button><button data-case="fuerte" aria-pressed="true">Alto · 8,0</button><button data-case="historico" aria-pressed="false">1797 · Mw 7,6</button></div>
 <div class="cards" id="cards"></div>
 <p class="note">Las cifras reúnen a los residentes habituales de las manzanas con daños simulados. La ocupación de cada edificio, las personas lesionadas y las víctimas requieren datos adicionales. Los grupos de intensidad son acumulativos y sus cifras se superponen.</p>
-<h2>Población por rango etario</h2><div class="scroll"><table id="ages"></table></div>
+<p>La cifra principal corresponde a la animación. Los paréntesis indican percentiles 5 y 95 de 4.096 realizaciones. Se suman residentes de manzanas enteras una vez por umbral. Se desconoce la ocupación y el número de víctimas. <a href="../pallatanga/#conjunto">Método y límites</a></p><h2>Población por rango etario</h2><div class="scroll"><table id="ages"></table></div>
 <h2>Registros por manzana censal</h2>
-<div class="row"><label>Umbral <select id="threshold"><option value="moderate">Moderado o mayor</option><option value="extensive">Extenso o mayor</option><option value="collapse">Colapso ilustrativo</option></select></label><a href="datos/poblacion-manzanas.csv?v=hist1797a" download>Descargar registros CSV</a></div>
+<div class="row"><label>Umbral <select id="threshold"><option value="moderate">Moderado o mayor</option><option value="extensive">Extenso o mayor</option><option value="collapse">Colapso ilustrativo</option></select></label><a href="datos/poblacion-manzanas.csv?v=mc41" download>Descargar registros CSV</a></div>
 <div class="scroll"><table id="blocks"></table></div><p id="coverage"></p>
-<h2>Seguimiento de los 11 casos de la versión anterior (Mw 7,0)</h2>
+<h2>Piloto completo · Seguimiento de los 11 casos de la versión anterior (Mw 7,0)</h2>
 <p>Las calles son referencias por proximidad. El material asignado es una hipótesis del modelo salvo evidencia estructural individual. Los casos duplicados se vinculan con la huella que gobierna la malla.</p>
 <div class="scroll"><table id="audit"></table></div>
 <p>Fuentes <a href="https://www.censoecuador.gob.ec/resultados-censo/">INEC CPV 2022</a>, inventario territorial local, catastro municipal, OpenStreetMap y <a href="https://www.fema.gov/sites/default/files/documents/fema_hazus-earthquake-model-technical-manual-6-1.pdf">HAZUS</a>.</p>
-<script type="module" src="poblacion.js?v=hist1797a"></script></body></html>
+<script type="module" src="poblacion.js?v=mc41"></script></body></html>

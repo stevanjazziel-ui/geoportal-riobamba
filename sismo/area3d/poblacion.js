@@ -7,7 +7,13 @@ function table(id,headers,rows){
  const body=t.createTBody();
  for(const values of rows){const row=body.insertRow();for(const value of values){const cell=row.insertCell();if(value instanceof Node)cell.append(value);else cell.textContent=value;}}
 }
-const report=await fetch('datos/revision-derrumbes-poblacion.json?v=hist1797a').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
+const report=await fetch('datos/revision-derrumbes-poblacion.json?v=mc41').then(r=>{if(!r.ok)throw Error('Datos pendientes');return r.json();});
+const cut=new URLSearchParams(location.search).get('scope')==='kn';
+if(cut){
+ report.cases=report.kn;
+ document.querySelector('a[download]').href='datos/poblacion-kn.csv?v=mc41';
+ document.querySelector('h1').textContent='K y Ñ parcial · Población potencialmente expuesta';
+}
 const labels=['Moderado o mayor','Extenso o mayor','Colapso ilustrativo'];
 const keys=['moderate_or_more','extensive_or_more','collapse'];
 let scenario=new URLSearchParams(location.search).get('escenario')??'fuerte';
@@ -22,9 +28,11 @@ function render(){
   const d=current[keys[i]],card=document.createElement('div');card.className='card';
   const label=document.createElement('span'),value=document.createElement('strong'),sub=document.createElement('small');
   label.textContent=labels[i];value.textContent=n(d.population)+' residentes';sub.textContent=n(d.blocks)+' manzanas con eventos';
+  const q=report.ensemble.cases[scenario][cut?'kn':'piloto'][keys[i]];
+  sub.textContent+=' · P5–P95 de residentes '+n(q[0][1])+'–'+n(q[2][1])+' · P5–P95 de estructuras '+n(q[0][0])+'–'+n(q[2][0]);
   card.append(label,value,sub);$('cards').append(card);
  }
- table('ages',['Edad',...labels],report.age_labels.map((age,i)=>[age,...keys.map(k=>n(current[k].ages[i]))]));
+ table('ages',['Edad',...labels],report.age_labels.map((age,i)=>[age,...keys.map(k=>{const q=report.ensemble.cases[scenario][cut?'kn':'piloto'][k];return n(current[k].ages[i])+' ('+n(q[0][i+2])+'–'+n(q[2][i+2])+')';})]));
  const threshold=$('threshold').value;
  const selected=current.blocks.filter(b=>threshold==='collapse'?b.collapse:threshold==='extensive'?b.extensive||b.collapse:true);
  table('blocks',['Manzana','Población',...report.age_labels,'Moderado','Extenso','Colapso'],selected.map(b=>[b.code,n(b.population),...b.ages.map(n),n(b.moderate),n(b.extensive),n(b.collapse)]));

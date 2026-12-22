@@ -244,7 +244,7 @@ function addBuildings(scene, buildings,terrain,allowed,pga1797){
 
 async function asset(file){
   const version={relieve:'3','huellas-tipologias':'3',tipologias:'3'}[file]??'2';
-  const response=await fetch('datos/'+file+'.json?v=hist1797a-'+version);
+  const response=await fetch('datos/'+file+'.json?v=mc41-'+version);
   if(!response.ok)throw Error('Falta el recurso '+file);
   return response.json();
 }
@@ -272,7 +272,7 @@ function addRoads(scene, roads,terrain){
 
 async function loadCase(id){
   const [record, response, failures]=await Promise.all([
-    asset(id),fetch('datos/'+id+'-tipos.bin?v=hist1797a'),fetch('datos/'+id+'-fallas.bin?v=hist1797a')
+    asset(id),fetch('datos/'+id+'-tipos.bin?v=mc41'),fetch('datos/'+id+'-fallas.bin?v=mc41')
   ]);
   if(!response.ok||!failures.ok)throw Error('Faltan datos del escenario '+id);
   const [bank,events]=await Promise.all([response.arrayBuffer(),failures.arrayBuffer()]);
@@ -292,7 +292,7 @@ async function main(){
   if(subset){
     document.title=document.querySelector('h1').textContent='Riobamba · Plataformas K y Ñ';
     const pilotLink=document.querySelector('a[href="../area3d/"]');
-    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn40';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
+    if(pilotLink){pilotLink.href='../area3d/?plataformas=k-enie&v=kn41';pilotLink.target='_blank';pilotLink.rel='noopener';pilotLink.textContent='Piloto fotográfico K y Ñ ↗';}
     data.outline=subset.platforms.map(p=>p.ring);
     context.roads=subset.roads;
     context.focus=subset.platforms[0].center;
