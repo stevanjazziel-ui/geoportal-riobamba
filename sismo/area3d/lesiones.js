@@ -34,9 +34,9 @@ void fragmentMain(FragmentInput fsInput,inout czm_modelMaterial material){
  vec3 basePhoto=max(material.diffuse,vec3(0.0));
  float photoY=dot(basePhoto,vec3(.2126,.7152,.0722));
  float mid=sqrt(clamp(photoY,0.0,1.0));
- float tone=mid+.28*mid*(1.0-mid)*(mid-.40);
+ float tone=mid+.36*mid*(1.0-mid)*(mid-.48)+.024*(1.0-smoothstep(.10,.44,mid))*smoothstep(.0,.12,mid)-.023*smoothstep(.77,1.0,mid);
  float ratio=clamp(tone*tone/max(photoY,.00001),.85,1.14);
- vec3 graded=mix(vec3(photoY),basePhoto,1.025)*ratio;
+ vec3 graded=mix(vec3(photoY),basePhoto,1.045-.065*smoothstep(.66,.98,mid))*ratio;
  material.diffuse=clamp(graded,vec3(0.0),vec3(1.0));
  float raw=round(fsInput.attributes.profile),profile=destructionProfile(raw),q=fsInput.attributes.floor_q;
  // Only clip the anomalous protrusion within the photographed replacement.

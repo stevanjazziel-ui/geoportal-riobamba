@@ -27,7 +27,7 @@ export function photographicDetail(C,viewer,origin,quality){
   name:'riobamba_foto_detalle_v7',
   uniforms:{strength:()=>{
    const distance=C.Cartesian3.distance(viewer.camera.positionWC,origin);
-   return (quality()==='alto'?.46:.30)*Math.max(0,Math.min(1,(7500-distance)/3500));
+   return (quality()==='alto'?.62:.48)*Math.max(0,Math.min(1,(7500-distance)/3500));
   }},
   fragmentShader:`
   uniform sampler2D colorTexture;
@@ -38,25 +38,31 @@ export function photographicDetail(C,viewer,origin,quality){
    vec2 uv=v_textureCoordinates;
    vec4 c=texture(colorTexture,uv);
    if(strength<.001){out_FragColor=c;return;}
-   vec3 d=vec3(1.0/czm_viewport.zw,0.0);
+   vec3 d=vec3(1.0/vec2(textureSize(colorTexture,0)),0.0);
    float y=luminosity(c.rgb);
-   vec4 n=vec4(luminosity(texture(colorTexture,uv+d.xz).rgb),
-               luminosity(texture(colorTexture,uv-d.xz).rgb),
-               luminosity(texture(colorTexture,uv+d.zy).rgb),
-               luminosity(texture(colorTexture,uv-d.zy).rgb));
-   float lo=min(y,min(min(n.x,n.y),min(n.z,n.w)));
-   float hi=max(y,max(max(n.x,n.y),max(n.z,n.w)));
-   float span=hi-lo;
-   float gain=strength*smoothstep(.009,.052,span)*(1.0-smoothstep(.26,.58,span));
-   vec4 wide=vec4(luminosity(texture(colorTexture,uv+3.0*d.xz).rgb),
+   vec3 eastRGB=texture(colorTexture,uv+d.xz).rgb;
+   vec3 westRGB=texture(colorTexture,uv-d.xz).rgb;
+   vec3 northRGB=texture(colorTexture,uv+d.zy).rgb;
+   vec3 southRGB=texture(colorTexture,uv-d.zy).rgb;
+   vec4 nearY=vec4(luminosity(eastRGB),luminosity(westRGB),luminosity(northRGB),luminosity(southRGB));
+   vec4 farY=vec4(luminosity(texture(colorTexture,uv+3.0*d.xz).rgb),
                   luminosity(texture(colorTexture,uv-3.0*d.xz).rgb),
                   luminosity(texture(colorTexture,uv+3.0*d.zy).rgb),
                   luminosity(texture(colorTexture,uv-3.0*d.zy).rgb));
-   float fine=(y-dot(n,vec4(.25)))*1.20;
-   float local=(y-dot(wide,vec4(.25)))*.65;
-   float detail=clamp((fine+local)*gain,-.065,.065);
-   float target=clamp(y+detail,max(0.0,lo-.018),min(1.0,hi+.018));
-   out_FragColor=vec4(clamp(c.rgb+vec3(target-y),0.0,1.0),c.a);
+   // Preserve silhouettes and avoid mixing colour across window frames.
+   vec4 deltaY=abs(nearY-y);
+   vec4 w=1.0-smoothstep(vec4(.018),vec4(.095),deltaY);
+   vec3 avgRGB=(2.0*c.rgb+eastRGB*w.x+westRGB*w.y+northRGB*w.z+southRGB*w.w)/(2.0+dot(w,vec4(1.0)));
+   vec3 chromaFix=(avgRGB-c.rgb)-vec3(luminosity(avgRGB)-y);
+   vec4 broadW=1.0-smoothstep(vec4(.07),vec4(.24),abs(farY-y));
+   float broad=dot(y-farY,broadW)/max(2.0,dot(broadW,vec4(1.0)));
+   float fine=y-dot(nearY,vec4(.25));
+   float edgeSize=max(max(deltaY.x,deltaY.y),max(deltaY.z,deltaY.w));
+   float textureMask=smoothstep(.008,.043,edgeSize)*(1.0-smoothstep(.19,.42,edgeSize));
+   float sharpen=(1.08*fine+.78*broad)*textureMask;
+   float change=clamp(sharpen,-.065,.065)*strength;
+   vec3 photo=c.rgb+change+strength*.72*clamp(chromaFix,vec3(-.035),vec3(.035));
+   out_FragColor=vec4(clamp(photo,0.0,1.0),c.a);
   }`
  });
  return viewer.scene.postProcessStages.add(stage);
