@@ -1,5 +1,7 @@
 export async function pilotCut(){
- const response=await fetch('datos/k-enie-piloto.json');
+ const [response,index]=await Promise.all([fetch('datos/k-enie-piloto.json'),fetch('datos/k-enie-indice.json')]);
+ if(!index.ok)throw Error('No se pudo cargar el índice de K y Ñ.');
+ const {nodes,groups}=await index.json();
  if(!response.ok)throw Error('No se pudo cargar el límite de las plataformas K y Ñ.');
  const {rings,bounds}=await response.json();
  const [west,south,east,north]=bounds[0],width=east-west,height=north-south;
@@ -39,5 +41,5 @@ export async function pilotCut(){
   $('pilot').textContent='Fachada Ñ';$('pilot').onclick=()=>focus(2);
   $('extent-badge').textContent='K · Ñ PARCIAL';
  }
- return {pixels,inside,bounds,vertex,fragment,configure};
+ return {pixels,inside,bounds,vertex,fragment,configure,tiles:new Set(nodes),groups:new Set(groups)};
 }
