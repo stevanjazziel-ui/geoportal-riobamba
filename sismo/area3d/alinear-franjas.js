@@ -1,0 +1,53 @@
+// Remap the existing photographic coordinates, leaving positions, floors and
+// destruction IDs tied to the six vertices of each original panel.
+function interior(knots,start,end){
+ return [start,...knots.filter(v=>v>start+.01&&v<end-.01),end];
+}
+function interval(knots,x){
+ let i=1;
+ while(i<knots.length-1&&knots[i]<x)i++;
+ return [i-1,Math.max(0,Math.min(1,(x-knots[i-1])/(knots[i]-knots[i-1])))];
+}
+function panel(source,offset,chart,width,height,out){
+ const [, ,x0,y0,levels,columns,offsets]=chart;
+ const u=k=>source[offset+k+3]*width-.5-x0;
+ const v=k=>source[offset+k+4]*height-.5-y0;
+ const left=u(0),right=u(8),top=v(16),bottom=v(0);
+ const xs=interior(columns,left,right);
+ const ys=interior(levels,top,bottom);
+ const point=(x,y,side)=>{
+  const a=(x-left)/(right-left);
+  const b=bottom-top>.001?(bottom-y)/(bottom-top):side;
+  const values=[];
+  for(let k=0;k<8;k++){
+   const i=offset+k;
+   const lower=source[i]+a*(source[i+8]-source[i]);
+   const upper=source[i+40]+a*(source[i+16]-source[i+40]);
+   values.push(lower+b*(upper-lower));
+  }
+  const [c,t]=interval(columns,x),[j,f]=interval(levels,y);
+  const delta=row=>row?row[c]*(1-t)+row[c+1]*t:0;
+  values[4]=(y+y0+.5+delta(offsets[j-1])*(1-f)+delta(offsets[j])*f)/height;
+  return values;
+ };
+ for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
+  const p=point(xs[i-1],ys[j],0),q=point(xs[i],ys[j],0);
+  const r=point(xs[i],ys[j-1],1),s=point(xs[i-1],ys[j-1],1);
+  out.push(...p,...q,...r,...p,...r,...s);
+ }
+}
+export function alignFacade(buffer,gltf,patches){
+ if(!patches)return buffer;
+ const [width,height,charts]=patches,source=new Float32Array(buffer),out=[];
+ let cursor=0;
+ for(const chart of charts){
+  const [start,end]=chart;
+  for(;cursor<start*48;cursor++)out.push(source[cursor]);
+  for(;cursor<end*48;cursor+=48)panel(source,cursor,chart,width,height,out);
+ }
+ for(;cursor<source.length;cursor++)out.push(source[cursor]);
+ const result=new Float32Array(out).buffer;
+ gltf.buffers[0].byteLength=gltf.bufferViews[0].byteLength=result.byteLength;
+ for(const accessor of gltf.accessors)accessor.count=out.length/8;
+ return result;
+}
