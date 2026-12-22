@@ -1,5 +1,8 @@
-import {alignFacade} from './alinear-franjas.js?v=1';
-const facadeAlignment=fetch('datos/alineacion-franjas.json?v=1').then(r=>r.ok?r.json():{}).catch(()=>({}));
+import {alignFacade} from './alinear-franjas.js?v=2';
+const facadeAlignment=fetch('datos/alineacion-piloto28.json').then(r=>{
+ if(!r.ok)throw Error('Alineación pendiente');
+ return r.json();
+}).catch(()=>fetch('datos/alineacion-franjas.json?v=1').then(r=>r.json()).catch(()=>({})));
 const mobileAR=document.documentElement.classList.contains('ra');
 let startAR;
 import {assignInferredMotion,floorLevel} from './movimiento-malla.js?v=1';
@@ -210,37 +213,63 @@ async function loadInferredMesh(){
 function facadeActiveTexture(){
  return textureUniform(facadeMask??new Uint8Array(2048*4),2048,facadeMaskRows);
 }
+// The one-metre edge grid only stores one plane per cell. Check the
+// other supported faces of a footprint at corners and recessed bays.
+let facadeIndex;
+function indexFacades(planes){
+ const byEdge=[],byOwner=[];
+ for(const [key,patch] of Object.entries(facadeManifest.edges)){
+  const edge=Number(key),owner=planes[edge-1][0];
+  const [,s0,s1,bottom,top,x,y,x1,y1]=patch;
+  const length=Math.hypot(x1-x,y1-y);
+  if(length<.01)continue;
+  const item={edge,owner,s0,s1,bottom,top,x,y,tx:(x1-x)/length,ty:(y1-y)/length};
+  byEdge[edge]=item;
+  (byOwner[owner]??=[]).push(item);
+ }
+ return {byEdge,byOwner};
+}
 function encodeFacadeEdges(buffer){
  if(!facadeManifest)return buffer;
  const a=new Float32Array(buffer),{edgeGrid,west,north,width,height,planes}=inferredMesh;
+ const {byEdge,byOwner}=facadeIndex??=indexFacades(planes);
  for(let i=0;i<a.length;i+=24){
   let profile=a[i+5];if(profile>=24)continue;
+  const owner=a[i+7]-catalog.parcels.length+1;
   const x=(a[i]+a[i+8]+a[i+16])/3,y=(a[i+1]+a[i+9]+a[i+17])/3,z=(a[i+2]+a[i+10]+a[i+18])/3;
   const col=Math.floor(x-west),row=Math.floor(north-y);
   if(col<0||row<0||col>=width||row>=height)continue;
-  const edge=edgeGrid[row*width+col],patch=facadeManifest.edges[edge];
-  if(!patch)continue;
-  const [,s0,s1,bottom,top,x0,y0,x1,y1]=patch;
-  if(z<bottom-.08||z>top+.08)continue;
-  const length=Math.hypot(x1-x0,y1-y0),tx=(x1-x0)/length,ty=(y1-y0)/length;
-  const along=(x-x0)*tx+(y-y0)*ty,distance=(x-x0)*ty-(y-y0)*tx;
-  if(along<s0-.08||along>s1+.08||Math.abs(distance)>2.6)continue;
+  const primary=byEdge[edgeGrid[row*width+col]],other=byOwner[owner];
+  if(!primary&&!other)continue;
   const ax=a[i+8]-a[i],ay=a[i+9]-a[i+1],az=a[i+10]-a[i+2];
   const bx=a[i+16]-a[i],by=a[i+17]-a[i+1],bz=a[i+18]-a[i+2];
   const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
   const normal=Math.hypot(nx,ny,nz);
-  if(Math.abs(nz)>.83*normal||Math.abs(nx*ty-ny*tx)<.46*normal)continue;
-  let inside=true;
-  for(let k=i;k<i+24;k+=8){
-   const s=(a[k]-x0)*tx+(a[k+1]-y0)*ty;
-   if(s<s0-.25||s>s1+.25||a[k+2]<bottom-.25||a[k+2]>top+.25){inside=false;break;}
+  if(normal<1e-8||Math.abs(nz)>.83*normal)continue;
+  let best=Infinity,chosen;
+  for(let j=-1;j<(other?.length??0);j++){
+   const face=j<0?primary:other[j];
+   if(!face||(j>=0&&face===primary))continue;
+   const {s0,s1,bottom,top,x:x0,y:y0,tx,ty}=face;
+   if(z<bottom-.08||z>top+.08)continue;
+   const along=(x-x0)*tx+(y-y0)*ty,distance=Math.abs((x-x0)*ty-(y-y0)*tx);
+   const alignment=Math.abs(nx*ty-ny*tx)/normal;
+   if(along<s0-.08||along>s1+.08||distance>(j<0?2.6:1.25)||alignment<(j<0 ? .46 : .65))continue;
+   const score=distance+.9*(1-alignment)+(owner>0&&owner!==face.owner ? .65 : 0);
+   if(score>=best)continue;
+   let inside=true;
+   for(let k=i;k<i+24;k+=8){
+    const s=(a[k]-x0)*tx+(a[k+1]-y0)*ty;
+    if(s<s0-.25||s>s1+.25||a[k+2]<bottom-.25||a[k+2]>top+.25){inside=false;break;}
+   }
+   if(inside){best=score;chosen=face;}
   }
-  if(!inside)continue;
-  const building=planes[edge-1][0],parcel=catalog.parcels.length+building-1;
+  if(!chosen)continue;
+  const {edge,owner:building}=chosen,parcel=catalog.parcels.length+building-1;
   if(a[i+7]!==parcel||profile<0){
-   const [estimated,ground,roof]=inferredMesh.rows[building-1],floors=Math.floor(estimated/3)+1;
+   const [estimated,ground,roof]=inferredMesh.rows[building-1];
    profile=estimated;
-   for(let k=i;k<i+24;k+=8){a[k+7]=parcel;a[k+6]=Math.max(0,Math.min(floors,(a[k+2]-ground)/Math.max(1,roof)*floors));}
+   for(let k=i;k<i+24;k+=8){a[k+7]=parcel;a[k+6]=floorLevel(estimated,a[k+2]-ground,roof);}
   }
   for(let k=i;k<i+24;k+=8)a[k+5]=edge*32+profile;
  }
@@ -731,7 +760,10 @@ const paths=['catalogo.json','movimiento.json','respuestas.bin','danos/resultado
  if(!mobileAR||playing||overviewPending)return playFromCurrentView();
  $('play').disabled=true;
  startAR(playFromCurrentView).finally(()=>{$('play').disabled=false;});
-};$('reset').onclick=()=>{destructionFocus=null;collapseDemo=-1;demonstration=null;demoPending=false;pause();$('damage-final').checked=false;time=0;lastSummary=-1;update();$('status').textContent='Inicio restaurado · lesiones y desprendimientos en cero';};$('time').oninput=e=>{const requestedTime=Number(e.target.value);pause();time=requestedTime;update();};$('amplification').onchange=e=>{amp=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amp;update();};$('speed').onchange=e=>speed=Number(e.target.value);$('quality').onchange=e=>{quality=e.target.value;scheduleLod();};$('overview').onclick=()=>{wholePilotPlayback=true;cameraCity();update();};$('regional').onclick=cameraRegional;$('relief').onchange=e=>{viewer.scene.verticalExaggeration=Number(e.target.value);};$('basemap').onchange=e=>window.RiobambaBackground.setMode(e.target.value);$('pilot').onclick=()=>{const p=catalog.parcels.find(p=>p.id==='K-2070');selectParcel(p);focusParcel(p);};$('focus').onclick=()=>selected&&focusParcel(selected);$('find').onclick=find;$('search').onkeydown=e=>{if(e.key==='Enter')find();};$('matches').onchange=e=>{const p=catalog.parcels[Number(e.target.value)];selectParcel(p);focusParcel(p);};$('strong-part').onclick=()=>{const record=groundRecords[scenario.id]?.groups[groupAt(-1)],ae=record?.ae_unit_g??motion.acceleration_e_unit_g,an=record?.an_unit_g??motion.acceleration_n_unit_g;let peak=0;for(let i=1;i<motion.samples;i++)if(Math.hypot(ae[i],an[i])>Math.hypot(ae[peak],an[peak]))peak=i;time=Math.max(0,peak*motion.dt_s-1);update();play();};for(const id of ['damage-enabled','damage-final','cracks','debris','collapse','damage-contrast'])$(id).onchange=()=>{lastSummary=-1;update();};$('collapse-demo').onclick=demonstrateCollapse;$('scenario-collapse').onclick=focusScenarioCollapse;$('export').onclick=exportState;$('damage-export').onclick=exportDamage;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});const report=inferredMesh.coverage;$('coverage').textContent+=' '+report.inside_with_motion.toLocaleString('es')+' de '+report.centers_inside_source_outline.toLocaleString('es')+' huellas con centro dentro de la malla tienen movimiento calculado en los tres escenarios. '+report.unmatched_centers_inside_source_outline+' sin correspondencia elevada suficiente. '+report.unmatched_centers_outside_source_outline.toLocaleString('es')+' sin respuesta fuera de la cobertura fotogramétrica.';if(roofReferenceCoverage)$('coverage').textContent+=' '+roofReferenceCoverage.toLocaleString('es')+' huellas con planos de cubierta estimados a partir de la malla.';if(facadeManifest)$('coverage').textContent+=' '+facadeManifest.accepted.toLocaleString('es')+' frentes ortofotográficos reconstruidos; '+facadeManifest.straightened_bands.toLocaleString('es')+' con franjas rectificadas.';const linkOptions=new URLSearchParams(location.search);loadCase(mobileAR?'fuerte':(['bajo','medio','fuerte'].includes(linkOptions.get('escenario'))?linkOptions.get('escenario'):'medio'));if(!mobileAR&&linkOptions.get('fachada')==='cordovez'&&facadeReference){const p=inferredMesh.rows[facadeReference.source_footprints[0]-1];lookAt(fromLocal(p[7],p[8],p[1]+7),48,-13,40);}if(!mobileAR&&linkOptions.has('huella')){
+};$('reset').onclick=()=>{destructionFocus=null;collapseDemo=-1;demonstration=null;demoPending=false;pause();$('damage-final').checked=false;time=0;lastSummary=-1;update();$('status').textContent='Inicio restaurado · lesiones y desprendimientos en cero';};$('time').oninput=e=>{const requestedTime=Number(e.target.value);pause();time=requestedTime;update();};$('amplification').onchange=e=>{amp=Number(e.target.value);$('scale-badge').textContent='MOVIMIENTO ×'+amp;update();};$('speed').onchange=e=>speed=Number(e.target.value);$('quality').onchange=e=>{quality=e.target.value;scheduleLod();};$('overview').onclick=()=>{wholePilotPlayback=true;cameraCity();update();};$('regional').onclick=cameraRegional;$('relief').onchange=e=>{viewer.scene.verticalExaggeration=Number(e.target.value);};$('basemap').onchange=e=>window.RiobambaBackground.setMode(e.target.value);$('pilot').onclick=()=>{const p=catalog.parcels.find(p=>p.id==='K-2070');selectParcel(p);focusParcel(p);};$('focus').onclick=()=>selected&&focusParcel(selected);$('find').onclick=find;$('search').onkeydown=e=>{if(e.key==='Enter')find();};$('matches').onchange=e=>{const p=catalog.parcels[Number(e.target.value)];selectParcel(p);focusParcel(p);};$('strong-part').onclick=()=>{const record=groundRecords[scenario.id]?.groups[groupAt(-1)],ae=record?.ae_unit_g??motion.acceleration_e_unit_g,an=record?.an_unit_g??motion.acceleration_n_unit_g;let peak=0;for(let i=1;i<motion.samples;i++)if(Math.hypot(ae[i],an[i])>Math.hypot(ae[peak],an[peak]))peak=i;time=Math.max(0,peak*motion.dt_s-1);update();play();};for(const id of ['damage-enabled','damage-final','cracks','debris','collapse','damage-contrast'])$(id).onchange=()=>{lastSummary=-1;update();};$('collapse-demo').onclick=demonstrateCollapse;$('scenario-collapse').onclick=focusScenarioCollapse;$('export').onclick=exportState;$('damage-export').onclick=exportDamage;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});const report=inferredMesh.coverage;$('coverage').textContent+=' '+report.inside_with_motion.toLocaleString('es')+' de '+report.centers_inside_source_outline.toLocaleString('es')+' huellas con centro dentro de la malla tienen movimiento calculado en los tres escenarios. '+report.unmatched_centers_inside_source_outline+' sin correspondencia elevada suficiente. '+report.unmatched_centers_outside_source_outline.toLocaleString('es')+' sin respuesta fuera de la cobertura fotogramétrica.';if(roofReferenceCoverage)$('coverage').textContent+=' '+roofReferenceCoverage.toLocaleString('es')+' huellas con planos de cubierta estimados a partir de la malla.';if(facadeManifest)$('coverage').textContent+=' '+facadeManifest.accepted.toLocaleString('es')+' frentes ortofotográficos reconstruidos.';if(facadeManifest)void facadeAlignment.then(files=>{
+ const count=Object.values(files).reduce((sum,file)=>sum+file[2].length,0);
+ if(count)$('coverage').textContent+=' Alineación de textura disponible en '+count.toLocaleString('es')+' frentes de la vista cercana.';
+});const linkOptions=new URLSearchParams(location.search);loadCase(mobileAR?'fuerte':(['bajo','medio','fuerte'].includes(linkOptions.get('escenario'))?linkOptions.get('escenario'):'medio'));if(!mobileAR&&linkOptions.get('fachada')==='cordovez'&&facadeReference){const p=inferredMesh.rows[facadeReference.source_footprints[0]-1];lookAt(fromLocal(p[7],p[8],p[1]+7),48,-13,40);}if(!mobileAR&&linkOptions.has('huella')){
  const id=Number(linkOptions.get('huella')),row=inferredMesh.rows[id-catalog.parcels.length],parcel=catalog.parcels[id];
  if(id===10513&&linkOptions.get('fachada')==='franjas')lookAt(fromLocal(-213.63,-88.78,23.72),43,-16,40.45);
  else if(Number.isInteger(id)&&row)lookAt(fromLocal(row[7],row[8],row[1]+row[2]*.42),Math.max(45,row[2]*3),-30,25);
