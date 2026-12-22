@@ -1,5 +1,5 @@
-export async function pilotCut(){
- const [response,index]=await Promise.all([fetch('datos/k-enie-piloto.json'),fetch('datos/k-enie-indice.json')]);
+export async function pilotCut(read=fetch){
+ const [response,index]=await Promise.all([read('datos/k-enie-piloto.json'),read('datos/k-enie-indice.json')]);
  if(!index.ok)throw Error('No se pudo cargar el índice de K y Ñ.');
  const {nodes,groups}=await index.json();
  if(!response.ok)throw Error('No se pudo cargar el límite de las plataformas K y Ñ.');
