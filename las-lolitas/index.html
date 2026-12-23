@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer-when-downgrade">
+<title>Nancy Las Lolitas · Reconstrucción del aluvión</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.145.0/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="shobol.css?v=6">
+<link rel="stylesheet" href="laboratorio.css">
+<link rel="stylesheet" href="panel.css?v=3">
+<link rel="stylesheet" href="paletas.css"></head>
+<body>
+<header><div class="brand"><span class="mark">L</span><div><strong>LAS LOLITAS</strong><span>Laboratorio territorial · Visor 3D</span></div></div>
+<div class="header-right"><select id="tema" aria-label="Paleta de la interfaz" title="Paleta de la interfaz"></select><script src="paletas.js?v=2"></script><span class="pill">MODELO 1D · SIN CALIBRAR</span></div></header>
+<main><section class="map"><div id="viewer"></div>
+<nav class="map-tools"><button id="mapReconstruct" class="primary" disabled>Reiniciar vía</button><button id="sector">Barrio 3D</button><button id="overview">Corredor</button><button id="panelToggle">Ocultar panel</button></nav>
+<p id="loading">Preparando relieve y recorrido…</p>
+  <section class="timeline" id="localTime" hidden><button id="localPlay">Pausar</button><div class="time-slider"><label id="avance" for="localStep"></label><input type="range" id="localStep" value="0" min="0"></div><button id="localEnd">Ver todo</button></section><section id="reconstructionTimeline" class="timeline" hidden aria-label="Tiempo de simulación">
+   <button id="reconstructionPlay" type="button">Reproducir</button>
+   <div class="time-slider">
+    <label for="reconstructionStep" id="reconstructionProgress">Avance ilustrativo</label>
+    <input id="reconstructionStep" type="range" min="0" value="0">
+   </div>
+   <button id="reconstructionFull" type="button">Máximos</button>
+   <button id="reconstructionClose" type="button">Ocultar</button>
+  </section>
+ </section>
+<aside id="panel">
+<div class="intro"><span class="eyebrow">LIZARZABURU / RIOBAMBA</span>
+<h1>Aluvión de<br>Las Lolitas</h1><time>28 de enero de 2026</time>
+<p>La lluvia erosionó la calle Caribes. El informe municipal señala que una vía sin drenaje pudo concentrar agua y sedimentos hacia las viviendas de Nancy Las Lolitas.</p></div>
+<section id="detalle" hidden><h2>Nivel del lodo en 3D</h2><button id="low">Ver ascenso desde abajo</button><p>Espesor estimado entre siete registros. La secuencia es ilustrativa y no representa tiempos reales.</p><label><input type="checkbox" id="djiRoad"> Ver vía desde el dron</label><small>DJI 0623 · fecha sin verificar · proyección aproximada, con desfase de 6,2 m en la entrada. Relieve local de 3 m. Materiales de referencia, sin alturas verificadas por casa.</small><h2>El lodo en las fachadas</h2><p>Elige una zona para ver subir la marca desde el suelo.</p><div id="wallViews" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><p id="wallRead" hidden style="font-weight:bold"></p><p>La marca ilustra el espesor de la zona en la construcción con mayor coincidencia. No se midió en esa pared. Pulsa Barrio 3D para volver.</p><h2>Espesor del depósito por zona</h2><p>El frente parte de Caribes y rodea las construcciones según la pendiente y la distancia. El orden es ilustrativo. El volumen sigue el terreno dentro del área cartografiada. Los bordes se afinan de forma ilustrativa.</p><p>Las etiquetas indican espesores del archivo municipal. Las barras naranjas representan esos espesores a escala. Acércate para verlas u oculta las construcciones.</p><p>Hay nueve zonas para ocho viviendas reportadas. Las zonas pueden incluir varias edificaciones. Se desconoce el nivel interior de cada casa.</p><small>Z4 · Sin dato confirmado. Z9 · 3 m por verificar, supera el rango del informe.</small></section><section id="reconstructionSummary"><h2>Flujo por Caribes · ensayo 1D</h2>
+<select id="caso" aria-label="Pulso hipotético"><option>Referencia · 5 min</option><option>Pulso breve · 2,5 min</option><option>Pulso largo · 10 min</option><option>Menor resistencia</option><option>Mayor resistencia</option><option>Doble volumen</option></select>
+<p id="params"></p><strong>Entrada al barrio · últimos 18 m</strong>
+<p id="reconstructionStatus" aria-live="polite"></p><p id="live"></p>
+<p>Primer paso de 5 cm desde el inicio supuesto al norte. No usar como tiempo de alerta.</p>
+<div style="height:7px;background:linear-gradient(90deg,#ffd397,#ce8852,#914b30)"></div>
+<small>5–10 cm · 10–20 cm · ≥ 20 cm</small></section><section id="impacto"><h2>Balance municipal</h2><div class="cifras"><div><b>41</b>Personas afectadas<small>13 familias</small></div><div><b>8</b>Viviendas afectadas<small>2 familias damnificadas</small></div></div>
+<p>Se documentaron depósitos de 50 a 60 cm y marcas de hasta 1,50 m en algunos puntos.</p>
+<small>GADMR-GR-06-2026 · 1 feb 2026</small></section>
+<section><h2>Capas de referencia</h2>
+<label><input id="build" type="checkbox" checked> Construcciones 3D</label>
+<label><input id="houses" type="checkbox"> Sector residencial · amarillo</label>
+<label><input id="roads" type="checkbox"> Margen de 5 m · azul</label>
+<label><input id="area" type="checkbox"> Área de afectación · violeta</label>
+<p class="note">Los nueve polígonos residenciales se solapan. El recuento de viviendas procede del informe. Las áreas señaladas no equivalen a una inundación continua.</p></section>
+<details><summary>Datos y límites</summary><p>Se muestra el tramo vial conectado al grupo de viviendas desde el norte. Sección rectangular equivalente por tramos tras retirar el margen de 5 m. Pendiente media del 8,1 %. El modelo no resuelve desbordes laterales, depósitos ni interiores. Los colores muestran profundidad media por tramo. Los registros de erosión de Santa Anita se pueden consultar en las capas, sin asumir que todo el material llegó al barrio.</p><p>Los 1.790 m³ estimados dentro de viviendas se usan solo como escala de ensayo. Se desconoce el volumen total movilizado. La duración y la rugosidad son supuestos. El campo de espesor incluye un registro de 3 m pendiente de conciliación. Relieve Copernicus GLO-30 y huellas Google Open Buildings v3, CC BY 4.0. Altura ilustrativa uniforme de 3,2 m y acabados aproximados.</p></details></aside></main>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.145.0/Build/Cesium/Cesium.js"></script>
+<script src="sedimento.js"></script><script src="construcciones.js"></script><script src="reconstruccion.js"></script><script src="visor.js"></script></body></html>

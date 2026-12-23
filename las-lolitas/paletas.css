@@ -1,0 +1,14 @@
+html[data-tema]{color:var(--text);background:var(--bg);--soft:color-mix(in srgb,var(--panel) 90%,var(--accent))}
+html[data-tema=claro]{color-scheme:light}
+header,#impacto,#panel details[open],#panel .sample{background:var(--bg)}
+#panel .intro{background:linear-gradient(135deg,var(--soft),var(--panel));border-color:var(--accent)}
+#panel #reconstructionSummary{background:var(--soft);box-shadow:inset 3px 0 var(--accent)}
+.mark,.pill{border-color:currentColor}
+#tema,main select,main button:not(.cesium-button),.map-tools button:not(.primary):not(.cesium-button),.timeline,.legend,#routeFrame,.route-key,#loading{background:var(--panel);border-color:var(--line);color:var(--text)}
+#tema{font-size:12px;padding:7px 8px;border-color:var(--accent)}
+main button:not(.cesium-button):hover,.map-tools button:not(.primary):not(.cesium-button):hover{background:var(--soft);border-color:var(--accent)}
+#panel button[aria-pressed=true],main button.primary:not(.cesium-button),.timeline button:first-child:not(.cesium-button){color:var(--on);background:var(--accent)}
+#routeFrame strong{color:var(--amber)}
+#panel{scrollbar-color:var(--muted) var(--panel)}
+@media(max-width:540px){.header-right{gap:5px}#tema{max-width:105px;padding:5px}.brand div>span{display:none}.brand strong{font-size:11px}}
+@media(max-width:410px){.brand .mark{display:none}.brand strong{white-space:normal}.header-right a{max-width:65px}}
