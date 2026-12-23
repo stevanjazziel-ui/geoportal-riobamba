@@ -61,13 +61,13 @@ const $=id=>document.getElementById(id);
   viewer.camera.lookAt(C.Cartesian3.fromDegrees(x,y,z(x,y)),new C.HeadingPitchRange(heading,pitch,range));
   viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);scene.requestRender()
  }
- const full=()=>{const mobile=viewer.canvas.clientWidth<650;aim(meta.center,0.31,-1.12,mobile?4050:3440);viewer.camera.moveDown(mobile?370:205);};
+ const full=()=>aim([-78.69406,-1.63815],-.30,-1.31,viewer.canvas.clientWidth<650?2920:2450);
  full();$('overview').onclick=full;
  $('sector').onclick=()=>aim(meta.home,-.28,-.69,525);
  $('panelToggle').onclick=()=>{$('panelToggle').textContent=document.body.classList.toggle('sin-panel')?'Mostrar panel':'Ocultar panel';viewer.resize();scene.requestRender()};
  const sat=viewer.imageryLayers.get(0);sat.saturation=.85;sat.contrast=1.06;
  scene.globe.maximumScreenSpaceError=1.3;
- const model=await createShobolReconstruction({C,viewer,focus:full,leaveModel:async()=>{},showReconstruction:()=>scene.requestRender(),palette:['#ffd397','#ce8852','#914b30']});
+ const model=await createShobolReconstruction({C,viewer,z,focus:full,leaveModel:async()=>{},showReconstruction:()=>scene.requestRender(),palette:['#ffd397','#ce8852','#914b30']});
  await model.startReconstruction();
  $('mapReconstruct').disabled=false;$('loading').hidden=true;
  const data=await read('zonas');
@@ -140,9 +140,12 @@ const $=id=>document.getElementById(id);
   vec3 n=normalize(cross(dFdx(eye),dFdy(eye)));
   if(thickness<.006) discard;
   czm_materialInput m;
-  m.st=coords;
+  float wet=4.*rise*(1.-rise);
+  vec2 p=coords*112.;
+  float rolling=sin(p.x*2.2+p.y*3.-rise*8.)+.6*sin(p.y*6.3-p.x*2.8+rise*12.);
+  m.st=coords+vec2(1.-rise,.52*(1.-rise))*.046+wet*vec2(rolling*.0025,.002*sin(p.x+rise*7.));
   vec3 clay=czm_getMaterial(m).diffuse;
-  float light=.88+.18*abs(dot(n,normalize(vec3(.4,.75,.6))));
+  float light=wet*.09*rolling+.88+.18*abs(dot(n,normalize(vec3(.4,.75,.6))));
   float rim=1.-smoothstep(.0,.22,thickness);
   out_FragColor=czm_gammaCorrect(vec4(clay*light+vec3(.11,.064,.025)*rim+vec3(.035)*(1.-rise),1.));
  }`});
@@ -213,9 +216,9 @@ const $=id=>document.getElementById(id);
   return [0,1].map(j=>ring.reduce((s,v)=>s+v[j],0)/ring.length)
  });
  const tourBar=$('routeStep'),playTour=$('routePlay');
- let timerTour=null,front,lastFrame=-1;
+ let timerTour=null,front;
  const blend=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
- const ease=t=>t*t*(3-2*t);
+ let target;
  function stopTour(){
   clearInterval(timerTour);timerTour=null;playTour.textContent='Reproducir';
  }
@@ -228,13 +231,11 @@ const $=id=>document.getElementById(id);
   const index=front[j]+((front[j+1]??front[j])-front[j])*(raw-j);
   const idx=Math.floor(index);
   const dest=blend(path[idx],path[Math.min(path.length-1,idx+1)],index-idx);
-  if(lastFrame!==j){model.drawStage(j);lastFrame=j}
+  const elapsed=sec/44*(front.length-1);model.drawStage(Math.floor(elapsed),false,elapsed,sec);
   const urban=Math.max(0,(sec-44)/20);
   bed.show=layer.show=sec>=44;
   if(sec>=44||current>0)frame(urban*end);
-  const approach=ease(Math.max(0,Math.min(1,(sec-37)/17)));
-  const mobile=viewer.canvas.clientWidth<650;
-  if($('follow').checked)aim(blend(dest,data.center,approach),2.86-.45*approach-.72*urban,-.84+.39*approach, (mobile?455:305)*(1-approach)+(mobile?172:96)*approach);
+  target=sec>=44?data.center:dest;
   $('routeLabel').textContent=sec<44?'Caribes · '+Math.floor(j*5/60)+' min '+j*5%60+' s simulados':'Barrio · '+Math.floor(urban*100)+' % ilustrativo';
   document.querySelector('.pill').textContent=sec<44?'CARIBES · MODELO 1D':'BARRIO · ILUSTRATIVO';
   if(sec>=64)stopTour();
@@ -246,14 +247,15 @@ const $=id=>document.getElementById(id);
   timerTour=setInterval(()=>seekTour(initial+(performance.now()-time)/1000),50);
  }
  function begin(){
-  stopTour();halt();closeView=null;lastFrame=-1;
+  stopTour();halt();closeView=null;
   $('localTime').hidden=$('reconstructionSummary').hidden=$('detalle').hidden=true;
   $('routeTime').hidden=$('tourInfo').hidden=false;
-  $('follow').checked=true;
+  full();
   front=model.tour();
   buildings.setMud(-1);seekTour(0);runTour();
  }
- $('follow').onchange=()=>{if(!$('follow').checked)full();else seekTour(+tourBar.value)};
+ $('locate').onclick=()=>aim(target,2.78,-.78,Number(tourBar.value)>=44?145:245);
+ $('fit').onclick=full;
  $('mapReconstruct').onclick=begin;
  $('sector').onclick=()=>{exitTour();local(true)};
  $('overview').onclick=()=>{exitTour();local(false)};
@@ -264,6 +266,7 @@ const $=id=>document.getElementById(id);
 
 
 })().catch(e=>{$('loading').hidden=false;$('loading').textContent=e.message;console.error(e)});
+
 
 
 
