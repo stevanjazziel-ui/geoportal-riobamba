@@ -157,11 +157,8 @@ const $=id=>document.getElementById(id);
  const ready=scene.postRender.addEventListener(()=>{if(surface.ready){ready();lift(current);scene.requestRender()}});
 
  const fmt=v=>v.toFixed(2).replace('.',',')+' m';
- for(const {xy,h,id,k} of data.zones){
+ for(const {xy,h,k} of data.zones){
   const valid=h>0&&h<=1.5;
-  const text='Z'+id+' · '+(valid?fmt(h):h?'3 m ?':'s/d');
-  const entity=layer.entities.add({position:pos(xy,5),label:{text,font:'bold 13px sans-serif',showBackground:true,backgroundColor:C.Color.fromCssColorString(valid?'#40271f':'#55545b'),disableDepthTestDistance:Number.POSITIVE_INFINITY},polyline:{positions:[pos(xy,0),pos(xy,5)],width:1,material:C.Color.WHITE}});
-  items.push({entity,k});
   if(valid)items.push({k,entity:layer.entities.add({position:pos(xy,h/2),cylinder:{length:h,topRadius:.65,bottomRadius:.65,material:C.Color.ORANGE}})});
  }
  const bar=$('localStep'),btn=$('localPlay');
@@ -172,7 +169,7 @@ const $=id=>document.getElementById(id);
   buildings.setMud(i);lift(i);
   if(closeView){
    const t=Math.max(0,Math.min(1,(i-closeView.k)/7));
-   $('wallRead').textContent='Z'+closeView.id+' · '+fmt(closeView.h*t*t*(3-2*t))+' de '+fmt(closeView.h)+' · ilustrativo';
+   $('wallRead').textContent=fmt(closeView.h*t*t*(3-2*t))+' de '+fmt(closeView.h)+' · ilustrativo';
   }
   for(const {entity,k,soil} of items){
    entity.show=k<=i;
@@ -195,7 +192,7 @@ const $=id=>document.getElementById(id);
  $('overview').onclick=$('mapReconstruct').onclick=()=>local(false);
  for(const m of Object.values(marks).sort((a,b)=>a.k-b.k)){
   const button=document.createElement('button');
-  button.textContent='Z'+m.id+' · '+fmt(m.h);
+  button.textContent=fmt(m.h);
   button.onclick=()=>{
    halt();closeView=m;layer.show=false;
    $('wallRead').hidden=false;
