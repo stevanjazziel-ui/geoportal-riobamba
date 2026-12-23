@@ -173,5 +173,15 @@ window.createShobolReconstruction = async ({C,viewer,focus,leaveModel,showRecons
  byId('reconstructionClose').onclick=stopReconstruction;
  status.textContent=areaLabel;
  byId('reconstructionSummary').hidden=false;
- return {startReconstruction,stopReconstruction,clipModel,contains};
+ function tour(){
+  ++generation;pause();select();timeline.hidden=true;reconstruction.layer.show=true;
+  const a=[];let best=0;
+  for(const row of run.h){
+   best=Math.max(best,row.findLastIndex(v=>v>=.05));
+   a.push(best);
+   if(best===row.length-1)break;
+  }
+  return a;
+ }
+ return {tour,drawStage,startReconstruction,stopReconstruction,clipModel,contains};
 };

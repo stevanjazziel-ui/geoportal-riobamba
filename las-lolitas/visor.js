@@ -207,7 +207,61 @@ const $=id=>document.getElementById(id);
   aim(data.center,-.47,-.34,viewer.canvas.clientWidth<650?103:63);
   halt();frame(0);animate();
  };
- local(true);
+ const route=await fetch('avance-area-campo.geojson').then(r=>r.json());
+ const path=route.features.sort((a,b)=>a.properties.stage-b.properties.stage).map(f=>{
+  const ring=f.geometry.coordinates[0].slice(0,-1);
+  return [0,1].map(j=>ring.reduce((s,v)=>s+v[j],0)/ring.length)
+ });
+ const tourBar=$('routeStep'),playTour=$('routePlay');
+ let timerTour=null,front,lastFrame=-1;
+ const blend=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ const ease=t=>t*t*(3-2*t);
+ function stopTour(){
+  clearInterval(timerTour);timerTour=null;playTour.textContent='Reproducir';
+ }
+ function exitTour(){
+  stopTour();$('routeTime').hidden=true;$('tourInfo').hidden=true;
+ }
+ function seekTour(sec){
+  sec=Math.min(64,Math.max(0,sec));tourBar.value=sec;
+  const raw=Math.min(1,sec/44)*(front.length-1),j=Math.floor(raw);
+  const index=front[j]+((front[j+1]??front[j])-front[j])*(raw-j);
+  const idx=Math.floor(index);
+  const dest=blend(path[idx],path[Math.min(path.length-1,idx+1)],index-idx);
+  if(lastFrame!==j){model.drawStage(j);lastFrame=j}
+  const urban=Math.max(0,(sec-44)/20);
+  bed.show=layer.show=sec>=44;
+  if(sec>=44||current>0)frame(urban*end);
+  const approach=ease(Math.max(0,Math.min(1,(sec-37)/17)));
+  const mobile=viewer.canvas.clientWidth<650;
+  if($('follow').checked)aim(blend(dest,data.center,approach),2.86-.45*approach-.72*urban,-.84+.39*approach, (mobile?455:305)*(1-approach)+(mobile?172:96)*approach);
+  $('routeLabel').textContent=sec<44?'Caribes · '+Math.floor(j*5/60)+' min '+j*5%60+' s simulados':'Barrio · '+Math.floor(urban*100)+' % ilustrativo';
+  document.querySelector('.pill').textContent=sec<44?'CARIBES · MODELO 1D':'BARRIO · ILUSTRATIVO';
+  if(sec>=64)stopTour();
+ }
+ function runTour(){
+  if(timerTour)return stopTour();
+  const initial=+tourBar.value>=64?0:+tourBar.value;
+  const time=performance.now();playTour.textContent='Pausar';
+  timerTour=setInterval(()=>seekTour(initial+(performance.now()-time)/1000),50);
+ }
+ function begin(){
+  stopTour();halt();closeView=null;lastFrame=-1;
+  $('localTime').hidden=$('reconstructionSummary').hidden=$('detalle').hidden=true;
+  $('routeTime').hidden=$('tourInfo').hidden=false;
+  $('follow').checked=true;
+  front=model.tour();
+  buildings.setMud(-1);seekTour(0);runTour();
+ }
+ $('follow').onchange=()=>{if(!$('follow').checked)full();else seekTour(+tourBar.value)};
+ $('mapReconstruct').onclick=begin;
+ $('sector').onclick=()=>{exitTour();local(true)};
+ $('overview').onclick=()=>{exitTour();local(false)};
+ tourBar.oninput=()=>{stopTour();seekTour(+tourBar.value)};
+ playTour.onclick=runTour;
+ $('routeEnd').onclick=()=>{stopTour();seekTour(64)};
+ begin();
+
 
 })().catch(e=>{$('loading').hidden=false;$('loading').textContent=e.message;console.error(e)});
 
