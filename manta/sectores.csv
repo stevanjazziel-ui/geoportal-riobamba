@@ -1,6 +1,11 @@
-sector,radio_m,celdas,anterior_12h_pct,ajuste_12h_pct,ajuste_18h_pct,ajuste_maximos_pct
-15 de Septiembre,300,288,13.5,13.5,13.2,24.3
-5 de Junio,300,281,6.4,6.4,6.0,12.1
-Tarqui Centro,300,297,10.8,10.8,9.8,16.2
-Miraflores,300,290,14.1,14.1,12.8,25.2
-Jocay,300,290,10.3,10.3,9.7,23.4
+﻿referencia,radio_m,ha_evaluables,ha_expuestas,personas_estimadas,edificios_expuestos_con_centro_en_radio
+15 de Septiembre,300,25.92,7.92,542,55
+San Juan,300,28.53,1.53,65,17
+La Ensenadita,300,27.0,6.93,443,70
+5 de Junio,300,25.29,4.32,304,42
+Tarqui Centro,300,26.73,4.5,327,61
+4 de Noviembre,300,25.65,2.97,201,28
+Miraflores,300,26.1,7.29,663,203
+Jocay,300,26.1,7.29,676,264
+Nuevo Tarqui,300,27.18,5.58,313,46
+Calle 114,300,28.44,1.89,168,48
