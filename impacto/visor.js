@@ -13,7 +13,18 @@ const topics={
 const notes={sit:'Estimación meteorológica. No hay un registro de incidentes en tiempo real.',lluvia:'Seleccione un día para ver su acumulado y el acuerdo entre modelos.',suelo:'ECMWF · Esta medida no determina si el terreno está saturado.',inund:'La mancha azul muestra amenaza cartográfica, sin confirmar agua en superficie.',mm:'La mancha naranja indica amenaza cartográfica de movimientos en masa.',pob:'El total cuenta cada punto censal una sola vez. Las dos amenazas pueden coincidir.',serv:'Puntos del inventario municipal de salud y educación. No se ha verificado su funcionamiento.',acc:'Las líneas muestran la red provincial. No se conocen los cierres actuales.',asis:'Referencia censal para planificación. No hay datos para estimar evacuaciones o plazas disponibles.'}
 const rows=territorio.features.map(f=>f.properties), town=$('#town')
 const sum=(a,k)=>a.reduce((n,r)=>n+r[k],0),avg=(a,k)=>a.length&&a.every(r=>Number.isFinite(r[k]))?sum(a,k)/a.length:null
-const hit=d=>d.votes*2>=d.n
+const hit=d=>Number.isInteger(d.n)&&d.n>=3&&d.n<=6&&Number.isInteger(d.votes)&&d.votes<=d.n&&d.votes*2>=d.n
+function archived(){
+ const age=Date.now()-Date.parse(pronostico.checked)
+ return !Number.isFinite(age)||age< -300000||age>25*36e5||Date.now()>=Date.parse(pronostico.time[0]+'T07:00:00-05:00')+86400000
+}
+function signal(r,i){
+ const d=r.days[i],c=window.control?.consensus
+ if(archived())return 'Archivo'
+ if(!hit(d))return 'Sin señal'
+ const before=c?.checked===pronostico.checked?c.previous?.[pronostico.time[i]]?.[r.cc]:null
+ return before===true?'Persistente':before===false?'Seguimiento':'Sin antecedente'
+}
 for(const r of rows){
  Object.assign(r,pronostico.zones[r.cc])
  r.groups=r.kids+r.older
@@ -66,7 +77,11 @@ $('#period').textContent='Riobamba · '+date(pronostico.time[0])+' – '+date(pr
 function render(){
  for(const r of rows){
   const days=day<0?r.days:[r.days[day]]
-  r.rain=+sum(days,'mm').toFixed(1);r.peak=Math.max(...days.map(d=>d.mm));r.flag=days.some(hit)
+  r.rain=+sum(days,'mm').toFixed(1);r.peak=Math.max(...days.map(d=>d.mm))
+  const states=(day<0?[0,1,2,3,4]:[day]).map(i=>signal(r,i))
+  r.repeated=states.includes('Persistente')
+  r.watch=states.includes('Seguimiento')||states.includes('Sin antecedente')
+  r.flag=r.repeated||r.watch
  }
  const t=topics[topic],k=primary(),all=rows.filter(r=>!filter||r.flag),chosen=current?[current]:all
  const days=pronostico.time.map((v,i)=>({mm:avg(chosen.map(r=>r.days[i]),'mm')}))
@@ -77,8 +92,16 @@ function render(){
  $('#name').textContent=current?.c||'Riobamba'
  let h='<div class="hero"><b>'+t[0]+'</b><strong>'+fmt(get(k))+'</strong>'+t[2]+'</div>'
  for(let i=3;i<t.length;i+=2)h+='<div class="row stat">'+t[i+1]+'<b>'+fmt(get(t[i]))+'</b></div>'
- const flagged=rows.filter(r=>r.flag)
- h+='<p>'+notes[topic]+'</p><p class="muted">'+(current?(current.flag?'Se cumple':'No se cumple')+' el criterio de lluvia fuerte.':flagged.length+' de 16 parroquias cumplen el criterio de lluvia fuerte.')+' '+(day<0?'Periodo de cinco días.':date(pronostico.time[day])+' desde las 07:00.')+'</p>'
+ const scope=current?[current]:rows
+ const repeated=scope.filter(r=>r.repeated),watch=scope.filter(r=>r.watch)
+ const names=a=>a.length?a.map(r=>r.c).join(', '):'Ninguna'
+ h+='<p>'+notes[topic]+'</p>'
+ if(!archived()){
+  h+='<div class="tracking"><b>Lluvia fuerte · '+(day<0?'5 días':date(pronostico.time[day]))+'</b>'
+  h+='<p>Señal persistente · '+names(repeated)+'</p><p>En seguimiento · '+names(watch)+'</p>'
+  if(watch.length)h+='<small>Señal nueva o sin antecedente comparable. Revise el día y los avisos oficiales.</small>'
+  h+='</div>'
+ }
  if(['inund','mm','pob','serv','acc','asis'].includes(topic))h+='<p class="muted">Cifras de cartografía base. Cambiar de día actualiza la lluvia y el filtro, no la extensión de la amenaza.</p>'
  $('#metrics').innerHTML=h
  const max=Math.max(1,...days.map(d=>d.mm))
@@ -89,14 +112,14 @@ function render(){
   b.innerHTML='<b>'+fmt(d.mm==null?null:+d.mm.toFixed(1))+'</b><div class="bar"><i style="height:'+d.mm/max*100+'%"></i></div>'+date(pronostico.time[i])+'<br><em>'+(a?a.votes+'/'+a.n:chosen.filter(r=>hit(r.days[i])).length+'/'+chosen.length)+'</em>'
   b.onclick=()=>{day=i===day?-1:i;render()};$('.days').append(b)
  })
- $('#stamp').textContent=(current?'Modelos con ≥20 mm / disponibles':'Media de puntos · Parroquias con lluvia fuerte / consultadas')+' · 07:00 a 07:00. El criterio requiere al menos la mitad de los modelos.'
+ $('#stamp').textContent=(current?'Modelos con ≥20 mm / disponibles':'Media de puntos · Parroquias con señal / consultadas')+' · 07:00 a 07:00. '+(current&&day>=0?signal(current,day)+'. ':'')+'La señal persistente requiere dos horizontes consecutivos.'
  $('#warning').textContent=Date.now()-stamp>25*36e5?'Datos de hace más de 25 horas. Revise las fechas.':''
  const maxVal=Math.max(...rows.map(r=>r[k]))
  cuts=[0,.25,.5,.75].map(n=>+(maxVal*n).toFixed(2))
  const layer=!filter&&overlays[topic]
  let desc=layer?'<b>'+({inund:'Amenaza de inundación',mm:'Movimientos en masa',acc:'Red provincial'})[topic]+'</b><div><i style="background:'+({inund:'#0e6fcf',mm:'#b04c14',acc:'#50208e'})[topic]+'"></i>'+(topic==='acc'?'Vías':'Alta y muy alta')+'</div>':'<b>'+t[2]+'</b>'+palette.map((c,i)=>'<div><i style="background:'+c+'"></i>'+(i?'Más de '+fmt(cuts[i-1]):'0')+(i&&i<4?' a '+fmt(cuts[i]):'')+'</div>').join('')
  if(topic==='serv')desc+='<div>🟡 Educación · 🔵 Salud<br>Borde rojo en zona de amenaza</div>'
- $('#legend').innerHTML=desc+'<label><input type="checkbox" '+(filter?'checked':'')+'> Solo lluvia fuerte</label>'
+ $('#legend').innerHTML=desc+'<label><input type="checkbox" '+(filter?'checked':'')+(archived()?' disabled':'')+'> Ambas señales de lluvia</label>'
  $('#legend input').onchange=e=>{filter=e.target.checked;select()}
  for(const l of Object.values(overlays))l.remove()
  markers.remove();polygons.setStyle(style)
@@ -114,7 +137,8 @@ $('#source').onclick=()=>$('dialog').showModal()
 $('#csv').onclick=()=>{
  const keys='c tipo lat lon area pop exp inf mov kids older services svc health schools roads rf rm flood slide past soil'.split(' ')
  const lines=[['consulta','inicio_07h','parroquia','tipo','lat','lon','km2','poblacion','union_amenazas','pob_inund','pob_masa','0_11_union','65_mas_union','servicios','serv_union','salud_union','educ_union','km_via','km_inund','km_masa','km2_inund','km2_masa','mm_previas_24h','humedad_pct','mm_media','modelos_con_20mm','modelos_validos',...pronostico.models]]
- for(const r of rows)r.days.forEach((d,i)=>lines.push([pronostico.checked,pronostico.time[i],...keys.map(k=>r[k]),d.mm,d.votes,d.n,...d.values]))
+ lines[0].push('senal_de_lluvia')
+ for(const r of rows)r.days.forEach((d,i)=>lines.push([pronostico.checked,pronostico.time[i],...keys.map(k=>r[k]),d.mm,d.votes,d.n,...d.values,signal(r,i)]))
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',lines.map(l=>l.join(';')).join('\r\n')],{type:'text/csv'}));a.download='Riobamba-'+pronostico.time[0]+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 select(current)
@@ -136,9 +160,9 @@ const audit=$('#audit')
 const qc=window.control
 const stampEC=x=>new Date(x).toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'short',timeStyle:'short'})
 function quality(){
- const stale=Date.now()-stamp>25*36e5
- const dated=Date.now()>=Date.parse(pronostico.time[0]+'T07:00:00-05:00')+86400000
- const bad=stale||dated
+
+
+ const bad=archived()
  $('#period').classList.toggle('warn',bad)
  $('#warning').textContent=bad?'Pronóstico archivado. No usar como información actual.':''
  if(bad)$('#period').textContent='ARCHIVO · Consulta '+stampEC(stamp)+' · Revise las fechas'
@@ -192,7 +216,14 @@ function showGoal(q,station){
    p.textContent='En '+a.n+' pares del primer día, el error absoluto medio fue de '+fmt(a.mean)+' mm con la media y de '+fmt(a.median)+' mm con la mediana. La segunda se evalúa sin modificar el pronóstico.'
    details.append(p)
  }
- box.append(details)
+ const comparison=scores[0].persistence
+ const text=document.createElement('p')
+ text.textContent='El indicador anterior conserva la regla original, incluida la señal en seguimiento. '
+ if(comparison?.n){
+   const {base,repeat,n}=comparison
+   text.textContent+='Día 1 · En '+n+' pares comparables, avisos falsos con la regla original y la persistente: '+(base.precision.total-base.hits)+' y '+(repeat.precision.total-repeat.hits)+'. Días fuertes detectados: '+base.hits+' y '+repeat.hits+' de '+base.detection.total+'.'
+ }else text.textContent+='Aún no hay pares para medir la persistencia local del primer día.'
+ box.append(text,details)
  q.append(box)
 }
 function showAudit(){
@@ -234,4 +265,5 @@ function showAudit(){
 }
 $('#proof').onclick=showAudit
 quality()
-setInterval(quality,60000)
+let lastArchived=archived()
+setInterval(()=>{if(archived()!==lastArchived){lastArchived=archived();filter=false;render()}else quality()},60000)

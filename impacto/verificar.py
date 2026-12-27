@@ -61,6 +61,22 @@ def gauge(id,first,last):
     sensors=[s for s in data['series'] if s['code']=='017140801h' and s['units']=='mm' and s['measure_type']=='SUM']
     if len(sensors)!=1:raise ValueError('Sensor incompatible')
     return windows(sensors[0]['data'],first,last)
+def agreement(day):
+    n,votes=day.get('n'),day.get('votes')
+    if type(n)!=int or type(votes)!=int or not 3<=n<=6 or not 0<=votes<=n:
+        return None
+    return 2*votes>=n
+
+def prior_signal(records,date,lead,zone,issued):
+    prior=records.get(date+'_'+str(lead+1))
+    if not prior or lead>=5:return None
+    end=dt.datetime.fromisoformat(date+'T07:00:00-05:00')
+    then=dt.datetime.fromisoformat(prior['issued']).astimezone(TZ)
+    if not (DAY*lead<end-then<=DAY*(lead+1)) or issued-then<dt.timedelta(hours=12):return None
+    flag=prior.get('zones',{}).get(zone)
+    if type(flag)==bool:return flag
+    return None
+
 def verify():
     now=dt.datetime.now(TZ);today=now.date()
     last=today if now.hour>=8 else today-DAY
@@ -84,7 +100,14 @@ def verify():
             key=date+'_'+str(lead)
             r={code:p['zones'][zone]['days'][lead-1] for code,(_,zone,_) in sites.items()}
             if key not in records or records[key]['issued']<p['checked']:
-                records[key]={'issued':p['checked'],'forecast':r}
+                flags={cc:agreement(z['days'][lead-1]) for cc,z in p['zones'].items()}
+                prior={cc:prior_signal(records,date,lead,cc,checked) for cc in flags}
+                records[key]={'issued':p['checked'],'forecast':r,'zones':flags,'prior':prior}
+    previous={}
+    for lead,date in enumerate(p['time'],1):
+        entry=records.get(date+'_'+str(lead),{})
+        if entry.get('issued')==p['checked']:previous[date]=entry.get('prior',{})
+    state['consensus']={'checked':p['checked'],'previous':previous}
     report={}
     oldest=str(today-730*DAY)
     for table in [records,*state.setdefault('observations',{}).values()]:
@@ -103,7 +126,7 @@ def verify():
             values={};status='sin conexión'
         report[code]=dict(name=name,status=status,complete=len(values),last=values.get(str(last-DAY)),scores=[])
         for lead in range(1,6):
-            pairs=[]; comparisons=[]
+            pairs=[]; comparisons=[]; paired=[]; confirmed=[]
             for date,y in sorted(obs.items()):
                 if date>=str(last) or not isinstance(y,(float,int)) or not math.isfinite(y) or y<0:continue
                 entry=records.get(date+'_'+str(lead))
@@ -111,14 +134,20 @@ def verify():
                 pred=entry['forecast'][code]
                 delta=dt.datetime.fromisoformat(date+'T07:00:00-05:00')-dt.datetime.fromisoformat(entry['issued'])
                 if not (DAY*(lead-1)<delta<=DAY*lead):continue
-                if not 3<=pred['n']<=6 or not 0<=pred['votes']<=pred['n']:continue
-                pairs.append((pred['mm'],y,2*pred['votes']>=pred['n']))
+                flag=agreement(pred)
+                if flag is None:continue
+                pairs.append((pred['mm'],y,flag))
+                previous_flag=entry.get('prior',{}).get(zone)
+                if type(previous_flag)==bool:
+                    paired.append(pairs[-1])
+                    confirmed.append((pred['mm'],y,flag and previous_flag))
                 mm=[v for v in pred.get('values',[]) if v is not None]
                 if len(mm)==pred['n']:
                     comparisons.append((pred['mm'],stats.median(mm),y))
             summary=score(pairs)
             if code=='M1036':
                 summary['goal']=target(pairs)
+                summary['persistence']={'n':len(paired),'base':target(paired),'repeat':target(confirmed)}
                 if comparisons:
                     summary['comparison']={'n':len(comparisons),
                         'mean':stats.mean(abs(p-y) for p,m,y in comparisons),
@@ -128,6 +157,6 @@ def verify():
     temp=path.with_suffix('.tmp')
     temp.write_text(json.dumps(state,ensure_ascii=True,allow_nan=False,separators=(',',':')),encoding='utf8')
     temp.replace(path)
-    (root/'control.js').write_text('window.control='+json.dumps({k:state[k] for k in ('stations','updated','last')},allow_nan=False)+';',encoding='utf8')
+    (root/'control.js').write_text('window.control='+json.dumps({k:state[k] for k in ('stations','updated','last','consensus')},allow_nan=False)+';',encoding='utf8')
     print([(k,v['status'],v['complete'],v['last']) for k,v in report.items()])
 if __name__=='__main__':verify()
