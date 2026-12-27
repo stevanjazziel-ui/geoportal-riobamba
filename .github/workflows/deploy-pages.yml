@@ -6,7 +6,8 @@ on:
       - main
   workflow_dispatch:
   schedule:
-    - cron: '15 12 * * *'
+    # Ecuador continental (UTC-5): 19:00 y 20:00
+    - cron: '0 0,1 * * *'
 
 permissions:
   contents: read
