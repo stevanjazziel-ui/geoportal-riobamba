@@ -30,6 +30,27 @@ def score(pairs):
         t=Counter((int(hit if limit==20 else p>=limit),int(y>=limit)) for p,y,hit in pairs)
         result['event'+str(limit)]={'hit':t[1,1],'miss':t[0,1],'false':t[1,0],'negative':t[0,0]}
     return {k:round(v,3) if type(v)==float else v for k,v in result.items()}
+def lower_bound(k,n):
+    """Exact binomial lower endpoint. 0.025 in each of two one-sided tests."""
+    if not n:return None
+    if k==0:return 0.
+    low,high=0.,1.
+    terms=[math.lgamma(n+1)-math.lgamma(x+1)-math.lgamma(n-x+1) for x in range(k,n+1)]
+    for _ in range(45):
+        p=(low+high)/2
+        tail=math.fsum(math.exp(c+x*math.log(p)+(n-x)*math.log1p(-p)) for x,c in enumerate(terms,k))
+        if tail<.025:low=p
+        else:high=p
+    return low
+
+def target(pairs):
+    hits=sum(flag and y>=20 for _,y,flag in pairs)
+    observed=sum(y>=20 for _,y,_ in pairs)
+    alerts=sum(flag for _,_,flag in pairs)
+    def metric(n):
+        return dict(total=n,rate=hits/n if n else None,lower=lower_bound(hits,n))
+    return dict(hits=hits,detection=metric(observed),precision=metric(alerts))
+
 def load(path):
     text=path.read_text(encoding='utf8').strip()
     return json.loads(text.split('=',1)[1][:-1])
@@ -65,6 +86,10 @@ def verify():
             if key not in records or records[key]['issued']<p['checked']:
                 records[key]={'issued':p['checked'],'forecast':r}
     report={}
+    oldest=str(today-730*DAY)
+    for table in [records,*state.setdefault('observations',{}).values()]:
+        for k in list(table):
+            if k[:10]<oldest:del table[k]
     for code,(id,zone,name) in sites.items():
         obs=state.setdefault('observations',{}).setdefault(code,{})
         try:
@@ -78,17 +103,27 @@ def verify():
             values={};status='sin conexión'
         report[code]=dict(name=name,status=status,complete=len(values),last=values.get(str(last-DAY)),scores=[])
         for lead in range(1,6):
-            pairs=[]
+            pairs=[]; comparisons=[]
             for date,y in sorted(obs.items()):
+                if date>=str(last) or not isinstance(y,(float,int)) or not math.isfinite(y) or y<0:continue
                 entry=records.get(date+'_'+str(lead))
                 if not entry or code not in entry.get('forecast',{}):continue
                 pred=entry['forecast'][code]
-                if dt.datetime.fromisoformat(entry['issued'])>=dt.datetime.fromisoformat(date+'T07:00:00-05:00'):continue
+                delta=dt.datetime.fromisoformat(date+'T07:00:00-05:00')-dt.datetime.fromisoformat(entry['issued'])
+                if not (DAY*(lead-1)<delta<=DAY*lead):continue
+                if not 3<=pred['n']<=6 or not 0<=pred['votes']<=pred['n']:continue
                 pairs.append((pred['mm'],y,2*pred['votes']>=pred['n']))
-            report[code]['scores'].append(score(pairs))
-    for table in [records,*state['observations'].values()]:
-        for k in list(table):
-            if k[:10]<str(today-730*DAY):del table[k]
+                mm=[v for v in pred.get('values',[]) if v is not None]
+                if len(mm)==pred['n']:
+                    comparisons.append((pred['mm'],stats.median(mm),y))
+            summary=score(pairs)
+            if code=='M1036':
+                summary['goal']=target(pairs)
+                if comparisons:
+                    summary['comparison']={'n':len(comparisons),
+                        'mean':stats.mean(abs(p-y) for p,m,y in comparisons),
+                        'median':stats.mean(abs(m-y) for p,m,y in comparisons)}
+            report[code]['scores'].append(summary)
     state.update(updated=now.isoformat(timespec='minutes'),stations=report,last=str(last-DAY))
     temp=path.with_suffix('.tmp')
     temp.write_text(json.dumps(state,ensure_ascii=True,allow_nan=False,separators=(',',':')),encoding='utf8')

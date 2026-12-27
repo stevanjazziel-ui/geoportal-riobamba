@@ -158,10 +158,48 @@ function quality(){
  detail.textContent+='Precisión ante lluvia fuerte aún sin verificar.'
  info.append(detail)
 }
+function showGoal(q,station){
+ const box=document.createElement('section')
+ box.id='goal'
+ const scores=station.scores
+ const pct=v=>v==null?'Sin casos':fmt(Math.floor(v*1000)/10)+' %'
+ const cell=(m,k)=>m.total?pct(m.rate)+' ('+k+'/'+m.total+')':'Sin casos'
+ box.innerHTML='<h3>Meta del 90 % · Lluvia de 20 mm o más en 24 h</h3><p>En Riobamba Politécnica buscamos detectar al menos 9 de cada 10 días de lluvia fuerte y confirmar al menos 9 de cada 10 avisos. Los días secos sin aviso no aumentan estos porcentajes.</p>'
+ const table=document.createElement('table')
+ table.innerHTML='<tr><th>Horizonte</th><th>Pares</th><th>Días fuertes detectados</th><th>Avisos confirmados</th></tr>'
+ scores.forEach((score,i)=>{
+   const tr=table.insertRow(),g=score.goal
+   for(const x of ['Día '+(i+1),score.n,g?cell(g.detection,g.hits):'Pendiente',g?cell(g.precision,g.hits):'Pendiente'])tr.insertCell().textContent=x
+ })
+ box.append(table)
+ const g=scores[0].goal
+ const verdict=document.createElement('p')
+ verdict.className='warn'
+ let message='Aún faltan días de lluvia fuerte o avisos verificables.'
+ if(g&&g.detection.total&&g.precision.total){
+   const low=Math.min(g.detection.lower,g.precision.lower)
+   message=Math.min(g.detection.rate,g.precision.rate)<.9?'La muestra está por debajo de la meta.':low<.9?'Los porcentajes alcanzan la meta, pero la incertidumbre sigue siendo alta.':'Se supera el criterio estadístico orientativo. Pendiente de revisión independiente.'
+   message+=' Límites inferiores de detección y confirmación: '+pct(g.detection.lower)+' y '+pct(g.precision.lower)+'.'
+ }
+ if(station.status!=='completa')message+=' Revisar la serie de la estación antes de interpretar los resultados.'
+ verdict.textContent='Día 1 · '+message
+ box.append(verdict)
+ const details=document.createElement('details')
+ details.innerHTML='<summary>Cómo se evalúa la meta</summary><p>La evaluación principal corresponde al primer día del pronóstico. Los demás horizontes se muestran por separado. Cada par requiere un pronóstico previo y 24 horas observadas. No se mezclan los ensayos históricos con la evaluación en curso.</p><p>Los límites inferiores binomiales exactos usan 2,5 % por indicador para una revisión conjunta del 95 % en un corte fijo con casos independientes. Las tormentas pueden agrupar varios días y el panel se revisa repetidamente. Por ello estos límites son orientativos y no certifican el desempeño del cantón ni de los impactos.</p>'
+ const a=scores[0].comparison
+ if(a){
+   const p=document.createElement('p')
+   p.textContent='En '+a.n+' pares del primer día, el error absoluto medio fue de '+fmt(a.mean)+' mm con la media y de '+fmt(a.median)+' mm con la mediana. La segunda se evalúa sin modificar el pronóstico.'
+   details.append(p)
+ }
+ box.append(details)
+ q.append(box)
+}
 function showAudit(){
  const q=$('#results')
  q.replaceChildren()
  if(qc){
+  showGoal(q,qc.stations.M1036)
   const note=document.createElement('p')
   note.textContent='Consulta del '+stampEC(qc.updated)+' · Acumulado desde las 07:00 del '+qc.last+' hasta las 07:00 del día siguiente. Hora de Ecuador.'
   q.append(note)
