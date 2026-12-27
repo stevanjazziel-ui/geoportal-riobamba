@@ -5,6 +5,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  schedule:
+    - cron: '15 12 * * *'
 
 permissions:
   contents: read
@@ -24,6 +26,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Actualizar el visor de impacto
+        env:
+          TZ: America/Guayaquil
+        run: python3 impacto/actualizar.py
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

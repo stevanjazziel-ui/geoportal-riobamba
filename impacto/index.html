@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riobamba | Escenarios de impacto</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153353;font:14px system-ui;background:#f3f6fa}header,nav,.filters,.row,footer{display:flex;align-items:center;gap:12px}
+header{padding:16px 2%;background:white}header img{width:178px;margin-right:12px}h1{font-size:21px;margin:0 0 4px}small,.muted{color:#546a80;font-size:12px}button,select,input,a{font:inherit;color:inherit}button,select,input{border:1px solid #cfdae6;border-radius:7px;background:white;padding:9px;cursor:pointer;max-width:100%}button:hover{background:#edf5ff}.filters{margin-left:auto}label{display:grid;font-size:12px;gap:4px;font-weight:600}select,input{width:158px;font-size:14px;font-weight:400}
+nav{background:#10375d;overflow:auto;gap:0;padding:0 2%}nav button{white-space:nowrap;color:white;border:0;border-radius:0;padding:16px 17px;background:none;font-weight:600}nav button:hover,nav button.active{background:#24517c}nav button.active{box-shadow:inset 0 -4px #33c7e9}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:calc(100dvh - 183px);min-height:565px}
+#map{background:#e2ebef;position:relative}aside{background:white;padding:21px;overflow:auto}h2{font-size:26px;letter-spacing:-.7px;margin:2px 0 14px}h3{font-size:15px;margin:16px 0 10px}.tag{font-size:11px;letter-spacing:1.6px;color:#146988;font-weight:750;text-transform:uppercase}.row{justify-content:space-between}.stat{padding:10px 0;border-bottom:1px solid #e2e9ef}.stat b{font-size:18px;white-space:nowrap}.hero{background:#e7f5f5;border-radius:10px;padding:14px;color:#085e62}.hero strong{display:block;font-size:32px}p{line-height:1.45;margin:10px 0}.weather{border-top:1px solid #dde6ee;margin-top:16px}.days{display:flex;gap:6px}.day{flex:1;text-align:center;font-size:12px}.day b{display:block;margin:5px}.bar{display:flex;align-items:end;justify-content:center;height:46px}.bar i{background:#2988c5;border-radius:4px 4px 0 0;width:55%}
+#legend{background:white;padding:12px;border-radius:8px;box-shadow:0 2px 8px #17375222;max-width:225px;line-height:1.65}#legend i{display:inline-block;width:13px;height:10px;margin-right:7px}#legend label{display:block}#legend input{width:auto;vertical-align:middle}footer{background:#10375d;color:white;padding:9px 2%;font-size:12px}footer img{height:32px}footer a{margin-left:auto}#csv{font-size:12px}a{color:#126497}footer a{color:white}#warning{color:#9b4223}
+@media(max-width:970px){header{flex-wrap:wrap}.filters{margin:0}main{height:auto;grid-template-columns:1fr}#map{height:52vh;min-height:350px}aside{overflow:visible}header img{width:130px}h1{font-size:17px}.filters{gap:6px}select,input{width:35vw}nav button{padding:13px}footer{flex-wrap:wrap}#legend{font-size:11px;padding:8px}}
+</style>
+<style>
+#detail{border:0;width:100%;height:calc(100dvh - 144px);background:white}
+body.full main,body.full nav,body:not(.full) #detail,body:not(.full) #back,body.full .filters{display:none}
+#back{margin-left:auto}body.full #detail{display:block}
+@media(max-width:970px){#detail{height:80dvh}#legend{max-width:150px}nav{padding-right:24px}}
+@media(min-width:971px) and (max-height:830px){aside{padding:14px 18px}.stat{padding:6px 0}.hero{padding:10px}.hero strong{font-size:25px}h2{margin-bottom:7px}.weather{margin-top:6px}h3{margin:8px 0}.bar{height:30px}p{margin:6px 0}}
+</style>
+<header><img src="logo.png" alt="Alcaldía de Riobamba"><div><h1>Escenarios de impacto basados en pronósticos</h1><small id="period"></small></div>
+<div class="filters"><label>Provincia<select id="province"></select></label><label>Buscar cantón<input id="town" list="options" autocomplete="off"><datalist id="options"></datalist></label><button id="home" title="Volver a Riobamba">Inicio</button></div><button id="back">← Volver al visor municipal</button></header><iframe title="Visor original de Diego Jurado, LANDA" id="detail"></iframe>
+<nav aria-label="Temas"></nav>
+<main><div id="map"></div><aside><div class="row"><span class="tag" id="region"></span><button id="csv">↓ CSV</button></div><h2 id="name"></h2><section id="metrics"></section><section class="weather"><h3>Lluvia diaria en Riobamba · mm</h3><div class="days"></div><p class="muted" id="stamp"></p><p id="warning"></p></section>
+<div class="row"><a id="source" target="_blank" rel="noopener">Abrir capas LANDA</a><button onclick="location.reload()">Actualizar</button></div></aside></main>
+<footer><img src="escudo.png" alt="Escudo de Riobamba">Visor experimental · Los escenarios son estimaciones. Consulta los avisos oficiales antes de actuar.<a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> <a id="external" target="_blank" rel="noopener">Diego Jurado · LANDA ↗</a></footer>
+<script src="leaflet.js"></script><script src="scenario.js"></script><script src="forecast.js"></script><script src="visor.js"></script></html>
