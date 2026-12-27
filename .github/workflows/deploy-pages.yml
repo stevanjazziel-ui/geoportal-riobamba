@@ -28,6 +28,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Recuperar historial de verificación de lluvia
+        uses: actions/cache@v4
+        with:
+          path: impacto/control.json
+          key: lluvia-riobamba-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            lluvia-riobamba-v1-
+
       - name: Actualizar el visor de impacto
         env:
           TZ: America/Guayaquil

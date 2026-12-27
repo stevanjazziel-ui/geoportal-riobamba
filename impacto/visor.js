@@ -79,6 +79,7 @@ function render(){
  for(let i=3;i<t.length;i+=2)h+='<div class="row stat">'+t[i+1]+'<b>'+fmt(get(t[i]))+'</b></div>'
  const flagged=rows.filter(r=>r.flag)
  h+='<p>'+notes[topic]+'</p><p class="muted">'+(current?(current.flag?'Se cumple':'No se cumple')+' el criterio de lluvia fuerte.':flagged.length+' de 16 parroquias cumplen el criterio de lluvia fuerte.')+' '+(day<0?'Periodo de cinco días.':date(pronostico.time[day])+' desde las 07:00.')+'</p>'
+ if(['inund','mm','pob','serv','acc','asis'].includes(topic))h+='<p class="muted">Cifras de cartografía base. Cambiar de día actualiza la lluvia y el filtro, no la extensión de la amenaza.</p>'
  $('#metrics').innerHTML=h
  const max=Math.max(1,...days.map(d=>d.mm))
  $('.days').replaceChildren()
@@ -106,7 +107,7 @@ function render(){
   markers.eachLayer(m=>{if(!all.some(r=>r.cc===m.zone))m.setStyle({opacity:0,fillOpacity:0});else m.setStyle({opacity:1,fillOpacity:1})})
   markers.addTo(map)
  }
- place()
+ place();queueMicrotask(quality)
 }
 $('#reset').onclick=()=>{day=-1;render()}
 $('#source').onclick=()=>$('dialog').showModal()
@@ -130,3 +131,69 @@ async function check(){
  }catch{}
 }
 setInterval(check,900000);document.addEventListener('visibilitychange',check)
+
+const audit=$('#audit')
+const qc=window.control
+const stampEC=x=>new Date(x).toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'short',timeStyle:'short'})
+function quality(){
+ const stale=Date.now()-stamp>25*36e5
+ const dated=Date.now()>=Date.parse(pronostico.time[0]+'T07:00:00-05:00')+86400000
+ const bad=stale||dated
+ $('#period').classList.toggle('warn',bad)
+ $('#warning').textContent=bad?'Pronóstico archivado. No usar como información actual.':''
+ if(bad)$('#period').textContent='ARCHIVO · Consulta '+stampEC(stamp)+' · Revise las fechas'
+ const info=$('#quality')
+ info.replaceChildren()
+ const days=day===-1?[0,1,2,3,4]:[day]
+ const selected=current?[current]:rows
+ const count=selected.flatMap(r=>days.map(i=>r.days[i].n))
+ const n=Math.min(...count),m=Math.max(...count)
+ const detail=document.createElement('p')
+ detail.className='muted'
+ detail.textContent=(n===m?n:n+'–'+m)+' de 6 modelos completos por punto y día. '
+ if(current&&day>=0){
+   const v=current.days[day].values.filter(Number.isFinite)
+   detail.textContent+='Rango de los modelos: '+fmt(Math.min(...v))+' a '+fmt(Math.max(...v))+' mm. '
+ }
+ detail.textContent+='Precisión ante lluvia fuerte aún sin verificar.'
+ info.append(detail)
+}
+function showAudit(){
+ const q=$('#results')
+ q.replaceChildren()
+ if(qc){
+  const note=document.createElement('p')
+  note.textContent='Consulta del '+stampEC(qc.updated)+' · Acumulado desde las 07:00 del '+qc.last+' hasta las 07:00 del día siguiente. Hora de Ecuador.'
+  q.append(note)
+  const table=document.createElement('table')
+  table.innerHTML='<tr><th>Estación</th><th>Días completos</th><th>Serie</th><th>mm</th></tr>'
+  for(const [code,v] of Object.entries(qc.stations)){
+   const tr=table.insertRow()
+   for(const x of [v.name+' · '+code,v.complete+'/13',v.status,fmt(v.last)])tr.insertCell().textContent=x
+  }
+  q.append(table)
+  const p=document.createElement('p')
+  p.textContent='Se exigen 24 horas distintas y válidas por día. Una serie de ceros requiere revisión. Los datos automáticos pueden cambiar tras el control de la entidad.'
+  q.append(p)
+  const title=document.createElement('h3');title.textContent='Pronósticos registrados frente a M1036';q.append(title)
+  const scores=qc.stations.M1036.scores
+  if(!scores.some(s=>s.n)){
+    const empty=document.createElement('p')
+    empty.textContent='Todavía no hay periodos completos con un pronóstico guardado antes del inicio y una medición posterior.'
+    q.append(empty)
+  }else{
+    const t=document.createElement('table')
+    t.innerHTML='<tr><th>Día previsto</th><th>Pares</th><th>Error medio absoluto (mm)</th><th>Sesgo (mm)</th><th>≥20 mm detectados / medidos</th><th>Falsos avisos</th></tr>'
+    scores.forEach((s,i)=>{
+     if(!s.n)return
+     const row=t.insertRow(),e=s.event20
+     for(const x of [i+1,s.n,fmt(s.mae),fmt(s.bias),e.hit+e.miss?e.hit+'/'+(e.hit+e.miss):'Sin casos',e.false])row.insertCell().textContent=x
+    })
+    q.append(t)
+  }
+ }else q.textContent='Sin registro de estaciones disponible.'
+ audit.showModal()
+}
+$('#proof').onclick=showAudit
+quality()
+setInterval(quality,60000)

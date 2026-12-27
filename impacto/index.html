@@ -17,7 +17,7 @@ nav button{padding:15px 14px}#town{width:200px}#map{isolation:isolate}.maplabel{
 <header><img src="logo.png" alt="Alcaldía de Riobamba"><div><h1>Escenarios de impacto basados en pronósticos</h1><small id="period"></small></div>
 <div class="filters"><label>Riobamba · Chimborazo<select id="town"></select></label><button id="home">Inicio</button></div></header>
 <nav aria-label="Temas"></nav>
-<main><div id="map"></div><aside><div class="row"><span class="tag" id="region"></span><button id="csv">↓ CSV</button></div><h2 id="name"></h2><section id="metrics"></section>
+<main><div id="map"></div><aside><div class="row"><span class="tag" id="region"></span><button id="proof">Verificación</button><button id="csv">↓ CSV</button></div><h2 id="name"></h2><div id="quality"></div><section id="metrics"></section>
 <section class="weather"><div class="row"><h3>Lluvia prevista · mm</h3><button id="reset">5 días</button></div><div class="days"></div><p class="muted" id="stamp"></p><p id="warning"></p></section>
 <div class="row"><button id="source">Fuentes y método</button><button onclick="location.reload()">Actualizar</button></div></aside></main>
 <footer><img src="escudo.png" alt="Escudo de Riobamba">Visor experimental · Consulte los avisos oficiales. Las áreas de amenaza no indican daños ni cierres confirmados.<a href="https://open-meteo.com/" target="_blank" rel="noopener">Datos meteorológicos de Open-Meteo ↗</a></footer>
@@ -31,4 +31,19 @@ nav button{padding:15px 14px}#town{width:200px}#map{isolation:isolate}.maplabel{
 <p>Cartografía base de Riobamba. Las capas de inundación y movimientos en masa representan las clases alta y muy alta. Fecha de vigencia sin verificar. Los colores parroquiales se distribuyen según los valores del tema. Las manchas y líneas son ilustrativas a escala cantonal.</p>
 <p>CPV 2022, INEC. Se asigna la población de cada manzana o localidad a un punto representativo y se cruza con las dos capas sin duplicarla en el total. Es una aproximación. Las capas suman 260.477 personas frente a 260.882 del resumen. La diferencia de 405 no se distribuye. Los límites pueden diferir de la clasificación censal original.</p>
 <p>Se cruzan 305 registros educativos y de salud con los polígonos de amenaza. Las vías corresponden al inventario provincial. Sus longitudes por amenaza pueden coincidir. La asistencia muestra grupos de edad como referencia para planificación. Se desconocen los desplazamientos, la disponibilidad de albergues y el estado actual de las vías.</p></dialog>
-<script src="leaflet.js"></script><script src="territorio.js"></script><script src="pronostico.js"></script><script src="visor.js?v=riobamba1"></script></html>
+<dialog id="audit"><form method="dialog"><button style="float:right">Cerrar</button></form><h2>Verificación de lluvia</h2>
+<p class="warn">La precisión ante lluvia fuerte sigue sin demostrarse. Los resultados de una estación no representan todo el cantón.</p>
+<h3>Registro de estaciones · <a href="https://inamhi.gob.ec/visor/" target="_blank" rel="noopener">INAMHI</a></h3><div id="results"></div>
+<p>Por cada día del horizonte se conserva la última consulta válida anterior a su inicio. Se compara el punto de Lizarzaburu con Riobamba Politécnica. La estación es puntual y los modelos representan una celda. Los registros se conservan hasta dos años. El sesgo positivo indica sobreestimación.</p>
+<h3>Prueba retrospectiva · diciembre de 2026</h3>
+<p>Error absoluto medio en mm por día. Cálculo independiente con <a href="https://open-meteo.com/en/docs/previous-runs-api" target="_blank" rel="noopener">pronósticos horarios archivados</a> y la estación M1036.</p>
+<table><tr><th>Anticipación de cada hora</th><th>14–26 dic.<br>13 días</th><th>1–6 dic.<br>6 días</th></tr>
+<tr><td>24 h</td><td>1,73</td><td>6,60</td></tr><tr><td>48 h</td><td>2,55</td><td>7,43</td></tr><tr><td>72 h</td><td>2,29</td><td>7,20</td></tr><tr><td>96 h</td><td>2,27</td><td>7,32</td></tr><tr><td>120 h</td><td>2,64</td><td>6,90</td></tr></table>
+<p>La primera serie suma las horas de cierre de 08:00 a 07:00. La segunda usa registros de 00:00 a 23:00 del atlas local. Se presentan por separado. Estos archivos combinan predicciones con anticipación fija por hora y no reproducen una emisión del visor.</p>
+<p>En ambos periodos la media sobreestimó la precipitación a 24 h. Prever siempre 0 mm habría producido errores de 0,15 y 4,48 mm, respectivamente. Ningún día observado alcanzó 20 mm. La muestra es insuficiente para calibrar pesos o validar alertas, impactos o evacuaciones.</p>
+</dialog>
+<style>
+#audit{max-width:min(720px,95vw)}#audit table{border-collapse:collapse;width:100%;font-size:13px}#audit td,#audit th{padding:7px;text-align:left;border-bottom:1px solid #dbe5ec}#audit th{color:#135168;background:#edf6f9}#audit #results{overflow:auto}#proof{font-size:12px;font-weight:650;color:#075f6e;padding:6px}#quality p{margin:5px 0}#warning:not(:empty){background:#fff0d7;padding:8px}
+</style>
+
+<script src="leaflet.js"></script><script src="territorio.js"></script><script src="pronostico.js"></script><script src="control.js"></script><script src="visor.js?v=control2"></script></html>

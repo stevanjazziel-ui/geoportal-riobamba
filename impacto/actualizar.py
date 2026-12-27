@@ -5,7 +5,7 @@ from urllib.parse import urlencode
 root=Path(__file__).resolve().parent
 models='gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless,ukmo_seamless,meteofrance_seamless'.split(',')
 def total(series):
-    if len(series)==24 and all(isinstance(x,(float,int)) and math.isfinite(x) and x>=0 for x in series):
+    if len(series)==24 and all(type(x) in (float,int) and math.isfinite(x) and x>=0 for x in series):
         return round(sum(series),3)
 def run():
     now=dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
@@ -22,6 +22,9 @@ def run():
         for r,item in zip(group,items):
             h=item['hourly']
             if item['utc_offset_seconds']!=-18000 or abs(item['latitude']-r['lat'])>.3 or abs(item['longitude']-r['lon'])>.3:raise ValueError('Ubicación u hora incompatible')
+            expected=[(dt.datetime.combine(now.date()-dt.timedelta(days=1),dt.time())+dt.timedelta(hours=i)).isoformat(timespec='minutes') for i in range(192)]
+            if h['time']!=expected:raise ValueError('Cronología incompleta, duplicada o desplazada')
+            if any(item['hourly_units'].get('precipitation_'+m)!='mm' for m in models if 'precipitation_'+m in h):raise ValueError('Unidades de precipitación incompatibles')
             start=h['time'].index(str(day)+'T08:00')
             clock=h['time'].index(now.strftime('%Y-%m-%dT%H:00'))
             def sample(a):
@@ -33,7 +36,7 @@ def run():
             soil=h['soil_moisture_0_to_1cm_ecmwf_ifs025'][clock]
             if soil is not None and not 0<=soil<=1:raise ValueError('Humedad incompatible')
             output['zones'][r['cc']]=dict(days=days,soil=None if soil is None else round(soil*100,1),past=sample(clock-23)['mm'])
-    assert len(output['zones'])==16
+    if len(output['zones'])!=16:raise ValueError('Cobertura territorial incorrecta')
     dest=root/'pronostico.js'
     tmp=root/('pronostico-'+str(os.getpid())+'.tmp')
     tmp.write_text('window.pronostico='+json.dumps(output,allow_nan=False,separators=(',',':'))+';',encoding='utf8')
@@ -59,3 +62,7 @@ if __name__=='__main__':
                 target.write_text('window.pronostico='+json.dumps(previous,allow_nan=False)+';',encoding='utf8')
         except Exception:
             print('::warning::Se conserva la referencia incluida en el repositorio.')
+
+if __name__=='__main__':
+    import verificar
+    verificar.verify()
