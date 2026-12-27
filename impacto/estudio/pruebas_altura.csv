@@ -1,0 +1,9 @@
+﻿grupo;regla;estaciones;pares;hit;miss;false;negative;deteccion;confirmacion
+principal;actual;50;638;0;15;3;620;0.0;0.0
+principal;persistente;50;638;0;15;2;621;0.0;0.0
+principal;tercio;50;638;0;15;23;600;0.0;0.0
+principal;promedio;50;638;0;15;5;618;0.0;0.0
+todas;actual;58;704;0;17;4;683;0.0;0.0
+todas;persistente;58;704;0;17;3;684;0.0;0.0
+todas;tercio;58;704;1;16;26;661;0.058823529411764705;0.037037037037037035
+todas;promedio;58;704;0;17;5;682;0.0;0.0

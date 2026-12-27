@@ -77,6 +77,22 @@ def prior_signal(records,date,lead,zone,issued):
     if type(flag)==bool:return flag
     return None
 
+def compare_rules(cases):
+    """Score all alternatives on the same complete observations, without changing alerts."""
+    rules={'base':[], 'persistente':[], 'tercio':[], 'promedio':[]}
+    for pred,y,prior in cases:
+        flag=agreement(pred)
+        amounts=[x for x in pred.get('values',[]) if x is not None]
+        if flag is None or type(prior)!=bool or len(amounts)!=pred['n']:continue
+        if not all(type(x) in (int,float) and math.isfinite(x) and x>=0 for x in amounts):continue
+        if sum(x>=20 for x in amounts)!=pred['votes']:continue
+        mean=stats.mean(amounts)
+        decisions=dict(base=flag,persistente=flag and prior,
+                       tercio=3*pred['votes']>=pred['n'],promedio=mean>=20)
+        for name,decision in decisions.items():
+            rules[name].append((mean,y,decision))
+    return {name:dict(n=len(pairs),**score(pairs).get('event20',{})) for name,pairs in rules.items()}
+
 def verify():
     now=dt.datetime.now(TZ);today=now.date()
     last=today if now.hour>=8 else today-DAY
@@ -126,7 +142,7 @@ def verify():
             values={};status='sin conexión'
         report[code]=dict(name=name,status=status,complete=len(values),last=values.get(str(last-DAY)),scores=[])
         for lead in range(1,6):
-            pairs=[]; comparisons=[]; paired=[]; confirmed=[]
+            pairs=[]; comparisons=[]; paired=[]; confirmed=[]; trials=[]
             for date,y in sorted(obs.items()):
                 if date>=str(last) or not isinstance(y,(float,int)) or not math.isfinite(y) or y<0:continue
                 entry=records.get(date+'_'+str(lead))
@@ -139,6 +155,7 @@ def verify():
                 pairs.append((pred['mm'],y,flag))
                 previous_flag=entry.get('prior',{}).get(zone)
                 if type(previous_flag)==bool:
+                    trials.append((pred,y,previous_flag))
                     paired.append(pairs[-1])
                     confirmed.append((pred['mm'],y,flag and previous_flag))
                 mm=[v for v in pred.get('values',[]) if v is not None]
@@ -146,6 +163,7 @@ def verify():
                     comparisons.append((pred['mm'],stats.median(mm),y))
             summary=score(pairs)
             if code=='M1036':
+                if lead==1:summary['trials']=compare_rules(trials)
                 summary['goal']=target(pairs)
                 summary['persistence']={'n':len(paired),'base':target(paired),'repeat':target(confirmed)}
                 if comparisons:

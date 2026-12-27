@@ -1,0 +1,16 @@
+﻿periodo;tipo;dias;base;persistente;ventana_07_disponible;alguna_ventana_07;mediana_mm
+2025;cualquier_reporte;22;0;0;22;3;4.625
+2025;directo;8;0;0;8;1;4.24
+2025;Inundación;3;0;0;3;0;3.39
+2025;Deslizamiento;0;0;0;0;0;
+2025;Por lluvia;16;0;0;16;2;5.324999999999999
+2026;cualquier_reporte;12;3;0;12;2;9.149999999999999
+2026;directo;6;2;0;6;2;6.83
+2026;Inundación;3;1;0;3;1;8.27
+2026;Deslizamiento;1;0;0;1;0;2.52
+2026;Por lluvia;8;2;0;8;1;10.36
+total;cualquier_reporte;34;3;0;34;5;6.154999999999999
+total;directo;14;2;0;14;3;5.24
+total;Inundación;6;1;0;6;1;6.83
+total;Deslizamiento;1;0;0;1;0;2.52
+total;Por lluvia;24;2;0;24;3;6.84

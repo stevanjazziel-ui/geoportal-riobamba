@@ -208,6 +208,20 @@ function showGoal(q,station){
  if(station.status!=='completa')message+=' Revisar la serie de la estación antes de interpretar los resultados.'
  verdict.textContent='Día 1 · '+message
  box.append(verdict)
+ const trials=scores[0].trials
+ const challenge=document.createElement('details')
+ challenge.innerHTML='<summary>Comparar cuatro criterios · Día 1</summary><p>Se usan los mismos días con medición completa y pronóstico anterior disponible. Esta comparación se actualiza en cada consulta y conserva la regla operativa.</p>'
+ if(trials?.base?.n){
+   const comparison=document.createElement('table')
+   comparison.innerHTML='<tr><th>Criterio</th><th>Días</th><th>Detección</th><th>Confirmación</th><th>Omitidos</th><th>Falsos avisos</th></tr>'
+   const ratio=(h,n)=>n?pct(h/n):'Sin casos'
+   for(const [key,label] of Object.entries({base:'Mitad o más',persistente:'Persistente',tercio:'Un tercio o más',promedio:'Media ≥20 mm'})){
+     const row=comparison.insertRow(),s=trials[key]
+     for(const x of [label,s.n,ratio(s.hit,s.hit+s.miss),ratio(s.hit,s.hit+s.false),s.miss,s.false])row.insertCell().textContent=x
+   }
+   challenge.append(comparison)
+ }else challenge.innerHTML+='<p>Aún no hay días comparables para los cuatro criterios.</p>'
+ box.append(challenge)
  const details=document.createElement('details')
  details.innerHTML='<summary>Cómo se evalúa la meta</summary><p>La evaluación principal corresponde al primer día del pronóstico. Los demás horizontes se muestran por separado. Cada par requiere un pronóstico previo y 24 horas observadas. No se mezclan los ensayos históricos con la evaluación en curso.</p><p>Los límites inferiores binomiales exactos usan 2,5 % por indicador para una revisión conjunta del 95 % en un corte fijo con casos independientes. Las tormentas pueden agrupar varios días y el panel se revisa repetidamente. Por ello estos límites son orientativos y no certifican el desempeño del cantón ni de los impactos.</p>'
  const a=scores[0].comparison
