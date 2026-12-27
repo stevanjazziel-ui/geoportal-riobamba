@@ -1,48 +1,61 @@
+"""Pronóstico parroquial independiente. Python 3.10+ y curl."""
+import datetime as dt, json, math, statistics, subprocess, sys, os
 from pathlib import Path
-import json, re, subprocess, datetime as dt, os, sys
+from urllib.parse import urlencode
 root=Path(__file__).resolve().parent
-base='https://dejuradop.github.io/Escenarios-de-Impacto-Basado-en-Pronosticos/landa/'
-weather='https://api.open-meteo.com/v1/forecast?latitude=-1.67&longitude=-78.65&daily=precipitation_sum&timezone=America%2FGuayaquil&forecast_days=5'
-def fetch(url):
-    return subprocess.check_output(['curl','-fsSL','--retry','2','--max-time','35',url]).decode('utf8')
-def scenario():
-    html=fetch(base)
-    dates=re.search(r'class="cab-t">.*?<p>(.*?)</p>',html,re.S)
-    period=' '.join(re.sub('<[^>]+>',' ',dates[1]).split())
-    geo=json.loads(fetch(base+'data/cantones.json'))
-    sites=json.loads(fetch(base+'data/asistencia.json'))['sitios']
-    rio=next(f['properties'] for f in geo['features'] if f['properties']['cc']=='0601')
-    if rio['c']!='Riobamba' or not sites or not all(k in rio for k in 'dm ev api km2_inund_alta km2_mm_alta expuestas pob_ais lluvia_5d_mm'.split()):
-        raise ValueError('Formato de LANDA incompatible')
-    return dict(geo=geo,sites=sites,period=period)
-def forecast():
-    d=json.loads(fetch(weather))['daily']
-    if len(d['time'])!=5 or len(d['precipitation_sum'])!=5 or d['time'][0]!=str(dt.date.today()):
-        raise ValueError('Pronóstico incompleto o vencido')
-    return d
-errors=[]
-for name,load in [('scenario',scenario),('forecast',forecast)]:
+models='gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless,ukmo_seamless,meteofrance_seamless'.split(',')
+def total(series):
+    if len(series)==24 and all(isinstance(x,(float,int)) and math.isfinite(x) and x>=0 for x in series):
+        return round(sum(series),3)
+def run():
+    now=dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
+    day=now.date()+dt.timedelta(days=int(now.hour>=7))
+    rows=[f['properties'] for f in json.loads((root/'territorio.js').read_text(encoding='utf8').split('=',1)[1].rstrip(';\n'))['features']]
+    output={'checked':now.isoformat(timespec='minutes'),'time':[str(day+dt.timedelta(days=i)) for i in range(5)],'zones':{},'models':models}
+    for offset in range(0,len(rows),8):
+        group=rows[offset:offset+8]
+        params={k:','.join(str(r[j]) for r in group) for k,j in [('latitude','lat'),('longitude','lon')]}
+        params.update(hourly='precipitation,soil_moisture_0_to_1cm',models=','.join(models),timezone='America/Guayaquil',past_days=1,forecast_days=7)
+        url='https://api.open-meteo.com/v1/forecast?'+urlencode(params,safe=',')
+        items=json.loads(subprocess.check_output(['curl.exe' if os.name=='nt' else 'curl','-fsSL','--retry','2','--max-time','50',url]))
+        if len(items)!=len(group):raise ValueError('Cobertura parcial')
+        for r,item in zip(group,items):
+            h=item['hourly']
+            if item['utc_offset_seconds']!=-18000 or abs(item['latitude']-r['lat'])>.3 or abs(item['longitude']-r['lon'])>.3:raise ValueError('Ubicación u hora incompatible')
+            start=h['time'].index(str(day)+'T08:00')
+            clock=h['time'].index(now.strftime('%Y-%m-%dT%H:00'))
+            def sample(a):
+                values=[total(h.get('precipitation_'+m,[])[a:a+24]) for m in models]
+                ok=[x for x in values if x is not None]
+                if len(ok)<3:raise ValueError('Menos de tres modelos completos')
+                return dict(mm=round(statistics.mean(ok),1),n=len(ok),votes=sum(x>=20 for x in ok),values=values)
+            days=[sample(start+i*24) for i in range(5)]
+            soil=h['soil_moisture_0_to_1cm_ecmwf_ifs025'][clock]
+            if soil is not None and not 0<=soil<=1:raise ValueError('Humedad incompatible')
+            output['zones'][r['cc']]=dict(days=days,soil=None if soil is None else round(soil*100,1),past=sample(clock-23)['mm'])
+    assert len(output['zones'])==16
+    dest=root/'pronostico.js'
+    tmp=root/('pronostico-'+str(os.getpid())+'.tmp')
+    tmp.write_text('window.pronostico='+json.dumps(output,allow_nan=False,separators=(',',':'))+';',encoding='utf8')
+    tmp.replace(dest)
+    print(output['checked'],output['time'],len(output['zones']))
+if __name__=='__main__':
     try:
-        data=load()
-        data['checked']=dt.datetime.now().astimezone().isoformat(timespec='minutes')
-        dest=root/(name+'.js')
-        tmp=root/(name+str(os.getpid())+'.tmp')
-        tmp.write_text('window.'+name+'='+json.dumps(data,separators=(',',':'),allow_nan=False)+';',encoding='utf8')
-        tmp.replace(dest)
+        run()
+        (root/'estado.txt').write_text('OK '+dt.datetime.now().isoformat())
     except Exception as exc:
-        errors.append(name+' '+str(exc))
-        print('::warning::No se pudo actualizar '+name)
+        (root/'estado.txt').write_text(str(dt.datetime.now())+' Sin renovar. '+str(exc),encoding='utf8')
+        if os.getenv('GITHUB_ACTIONS')!='true':
+            raise
+        print('::warning::No se pudo renovar el pronóstico. Se mantiene la última descarga válida.')
         try:
-            saved=fetch('https://stevanjazziel-ui.github.io/geoportal-riobamba/impacto/'+name+'.js')
-            prefix='window.'+name+'='
-            if not saved.startswith(prefix) or not saved.endswith(';'):
-                raise ValueError('Respuesta inesperada')
-            old=json.loads(saved[len(prefix):-1])
-            dest=root/(name+'.js')
-            bundled=json.loads(dest.read_text(encoding='utf8')[len(prefix):-1])
-            if old['checked'] > bundled['checked']:
-                dest.write_text(prefix+json.dumps(old,allow_nan=False)+';',encoding='utf8')
+            raw=subprocess.check_output(['curl','-fsSL','--max-time','20','https://stevanjazziel-ui.github.io/geoportal-riobamba/impacto/pronostico.js']).decode().strip()
+            if not raw.startswith('window.pronostico=') or not raw.endswith(';'):
+                raise ValueError('Formato incompatible')
+            previous=json.loads(raw.split('=',1)[1][:-1])
+            target=root/'pronostico.js'
+            bundled=json.loads(target.read_text().strip().split('=',1)[1][:-1])
+            if previous['checked']>bundled['checked'] and set(previous['zones'])==set(bundled['zones']):
+                target.write_text('window.pronostico='+json.dumps(previous,allow_nan=False)+';',encoding='utf8')
         except Exception:
-            print('::warning::Se conserva la copia inicial de '+name)
-(root/'estado.txt').write_text(str(dt.datetime.now())+' '+(' | '.join(errors) or 'OK'),encoding='utf8')
-sys.exit(int(len(errors)==2))
+            print('::warning::Se conserva la referencia incluida en el repositorio.')
