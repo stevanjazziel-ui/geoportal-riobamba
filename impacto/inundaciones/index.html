@@ -1,9 +1,24 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riobamba · Inundaciones y exposición</title>
-<link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="estilo.css?v=calor1"><link rel="stylesheet" href="canton/continuo.css"></head>
+<link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="estilo.css?v=calor1"><link rel="stylesheet" href="canton/continuo.css"><style>
+#tecnica{scroll-margin-top:12px}#tecnica h2{margin:5px 0 0}#tecnica .stats{margin:10px 0 16px}#tecnica h3{font-size:16px;color:#173d56;margin:0}
+#tecnica .expuesta div{background:#f2f5f8}#tecnica .expuesta b{color:#173d56}
+#tecnica .notice{margin:0 0 14px;font-size:14px;padding:11px 14px}
+#ficha,.extraRio{padding:0;border:0;scroll-margin-top:12px}
+#ficha>summary,.extraRio>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:12px 15px;border-radius:8px}
+#ficha>summary{background:#076968;color:white}#ficha>summary:hover{background:#064f50}
+#ficha>summary::-webkit-details-marker,.extraRio>summary::-webkit-details-marker{display:none}
+#tecnica summary:focus-visible{outline:3px solid #e99b27;outline-offset:2px}
+#ficha>summary:after,.extraRio>summary:after{content:'+';font-size:20px;line-height:1}
+#ficha[open]>summary:after,.extraRio[open]>summary:after{content:'−'}
+.extraRio{margin-top:5px}.extraRio>summary{background:#f2f6f8}.extraRio>summary:hover{background:#e2edef}
+#metodo{margin-top:18px}#metodo h2{font-size:18px}
+#tecnica .credits{font-size:12px;color:#50677a;margin:13px 0 0}
+@media(max-width:540px){#tecnica .stats b{font-size:19px}#tecnica .stats div{padding:9px;font-size:12px}#tecnica h2{font-size:20px}#tecnica summary{font-size:14px}}
+</style></head>
 <body><header><a href="../index.html" class="back">← Visor de Riobamba</a><span>GESTIÓN DEL RIESGO &nbsp; / &nbsp; ESTUDIO EXPERIMENTAL</span></header>
-<main><div class="intro"><div><h1>Inundaciones en Riobamba</h1><p>Área urbana y rural · 44 eventos · 38 zonas prioritarias · Corte del 28 de diciembre de 2026</p></div><a href="#metodo">Fuentes y límites ↓</a></div>
+<main><div class="intro"><div><h1>Inundaciones en Riobamba</h1><p>Área urbana y rural · 44 eventos · 38 zonas prioritarias · Corte del 28 de diciembre de 2026</p></div><a href="#ficha">Información técnica ↓</a></div>
 <div class="tabs"><button data-mode="continuo">Puntos calientes de inundaciones</button><button data-mode="hist" aria-pressed="true">Histórico cantonal</button><button data-mode="puntos">Sitios de atención</button><button data-mode="zonas">Exposición</button><button data-mode="lluvia">Simular lluvia</button><button data-mode="prioridad">Prioridades</button></div>
 <div class="layout"><div class="left">
 <div id="map" aria-label="Mapa de Riobamba"><div id="cutline" hidden></div></div>
@@ -17,32 +32,24 @@
 <div class="row"><label><input type="checkbox" id="baseLayer" checked> Modelo</label><label>Opacidad <input aria-label="Opacidad del modelo" type="range" id="alpha" value="82" min="0" max="100"> <span id="alphaTxt"></span></label></div>
 <label for="zoneId" class="cap">Coincidencia muy alta · por superficie</label><select id="zoneId"></select><div id="response" aria-live="polite"></div>
 <details open><summary>Capas y registros históricos</summary><div id="switches"></div><select aria-label="Año de los registros" id="yrs"></select><small id="countYr"></small></details>
-<a href="#tecnica">Método, resultados y límites ↓</a></div>
+<a href="#tecnica">Indicadores e información técnica ↓</a></div>
 <div id="picker"></div><div id="info" aria-live="polite"></div></aside></div>
 <section id="tecnica"><span class="cap">Cantón Riobamba · 2011–2026 · celdas de 30 m</span>
-<h2>¿Dónde coinciden los reportes de inundación y la escorrentía potencial?</h2>
-<div class="stats impactos"><div><b>998,75 km²</b>Terreno analizado</div><div><b>44 eventos</b>26 urbanos y 18 rurales</div><div><b>151,29 ha</b>38 zonas de coincidencia alta</div><div><b>7,52 %</b>Área con densidad positiva</div></div>
-<p class="call"><b>La trama beige indica historia insuficiente.</b> En el 92,48 % del cantón no hay registros dentro del radio elegido. Allí se pueden consultar los corredores de flujo, pero la prioridad integrada queda sin clasificar. Un sector sin reportes también puede inundarse.</p><p><b>Prueba temporal.</b> Al usar solo registros hasta 2024, la coincidencia roja alcanzó 1 de 23 reportes posteriores en la celda exacta y 6 de 23 con margen de tres celdas por eje. Para planificar inspecciones conviene revisar también los modelos A y B por separado.</p>
+<h2>Prioridad de inspección</h2>
+<div class="stats impactos"><div><b>998,75 km²</b>Superficie analizada</div><div><b>44 eventos</b>26 urbanos y 18 rurales</div><div><b>151,29 ha</b>38 zonas de coincidencia alta</div><div><b>7,52 %</b>Área con reportes a menos de 1 km</div></div>
+<h3>Exposición potencial en las 38 zonas prioritarias</h3>
+<div class="stats impactos expuesta"><div><b>1.920</b>Huellas de edificación</div><div><b>27,53 km</b>Vías</div><div><b>5</b>Centros educativos</div><div><b>2</b>Centros de salud</div></div>
+<p class="notice"><strong>Modelo experimental.</strong> Las zonas indican dónde priorizar inspecciones. Un sector sin reportes también puede inundarse. <a href="https://servicios.inamhi.gob.ec/">Avisos del INAMHI</a></p>
+<details id="ficha"><summary>Información técnica</summary><p class="call"><b>La trama beige indica historia insuficiente.</b> En el 92,48 % del cantón no hay registros dentro del radio elegido. Allí se pueden consultar los corredores de flujo, pero la prioridad integrada queda sin clasificar. Un sector sin reportes también puede inundarse.</p><p><b>Prueba temporal.</b> Al usar solo registros hasta 2024, la coincidencia roja alcanzó 1 de 23 reportes posteriores en la celda exacta y 6 de 23 con margen de tres celdas por eje. Para planificar inspecciones conviene revisar también los modelos A y B por separado.</p>
 <p><b>Exposición potencial en rojo</b> · 1.920 huellas de edificación (1.723 urbanas y 197 rurales), 27,53 km de vías, cinco centros educativos y dos de salud. La cartografía disponible es parcial. Las cifras por zona pueden repetir elementos. No se han medido daños ni población afectada.</p>
 <details><summary>A · Registros, cobertura y prueba temporal</summary><p>Se revisaron 43 registros de la matriz cantonal y se incorporó un caso del ECU 911 de 2016. Se identificaron 18 coincidencias en la base nacional. El 59 % de los reportes se concentra en el 3,1 % urbano del territorio. Los puntos visibles se redondearon a 200 m. El filtro anual cambia solo esos marcadores.</p><p>Se probaron seis radios de 100 a 1.500 m. Con datos hasta 2024, el radio elegido de 1.000 m alcanzó 11 de los 23 reportes posteriores, ocho en densidad alta. Se usó esta comparación para elegir el radio. Falta una prueba independiente. La superficie final usa toda la serie y cinco niveles por quintiles positivos. Un evento aislado produce una mancha circular.</p></details>
 <details><summary>B · Corredores, relieve y depresiones</summary><p>Copernicus GLO-30 cubre el cantón y las áreas externas aportantes. Las líneas siguen la dirección D8. Aumentan de grosor al superar 274,59 y 4.876,56 ha. El aporte en hectáreas mide terreno que drena hacia una celda. El violeta marca ajustes del relieve de al menos 0,5 m, que pueden incluir artefactos. No se ha calculado la profundidad del agua ni la capacidad del alcantarillado.</p></details>
 <details><summary>C · Prioridad, incertidumbre y contraste</summary><p>Desde 0,5404 eventos/km² y 36,81 ha aportantes, el rojo señala coincidencia. Solo densidad alta en naranja (2.853,72 ha), solo aporte alto en azul (141,75 ha). El gris identifica valores menores de ambos dentro del área con registros. Las líneas azules también atraviesan la trama beige. La consulta al pulsar es aproximada por la reproyección web.</p><p>Con otros umbrales, el área roja varía entre 46,26 y 254,43 ha. D8 y flujo múltiple comparten el 49,6 % de la unión de sus áreas de aporte alto. De 1.663 celdas rojas con categoría municipal, 1.478 coinciden con amenaza alta o muy alta. Esto mide concordancia cartográfica. No acredita precisión predictiva.</p></details>
 <details><summary>Quimiag · radar del 3 de julio de 2025</summary><p>El botón Quimiag acerca el mapa a un cambio de señal de 1.100 m² en magenta. Se compararon dos pares de Sentinel-1, Sentinel-2 y Landsat. La cobertura óptica útil fue limitada. No hay confirmación independiente de agua en ese sitio. El hallazgo queda fuera de la densidad y la prioridad.</p></details>
 <div class="downloads"><a href="canton/zonas.csv" download>↓ 38 zonas</a><a href="canton/validacion.csv" download>↓ Umbrales</a><a href="canton/radios.csv" download>↓ Radios</a><a download href="canton/temporal.csv">↓ Prueba temporal</a><a href="canton/memoria.txt">Memoria técnica</a><a href="canton/fuentes.txt">Catálogo de fuentes</a><a href="urbano.html">Estudio urbano anterior · 3 m</a></div>
-<p>Contiene datos Copernicus DEM modificados y datos Sentinel modificados de 2025. Vías © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap · ODbL</a>.</p></section>
-
-<p class="notice"><strong>Uso para planificación.</strong> Las áreas y los círculos indican dónde revisar la exposición. No delimitan una inundación actual ni predicen daños, evacuaciones o cierres. Consulte los <a href="https://servicios.inamhi.gob.ec/">avisos oficiales del INAMHI</a>.</p>
-<section><h2>Impactos registrados · 2011–2026</h2>
-<p>La matriz cantonal contiene 43 registros clasificados como inundación entre el 15 de febrero de 2011 y el 22 de noviembre de 2026. Los impactos se acumulan por registro. Una misma persona, vivienda o vía puede aparecer en más de uno.</p>
-<div class="stats impactos"><div><b>965</b>Personas impactadas</div><div><b>75</b>Viviendas afectadas</div><div><b>33</b>Personas evacuadas</div><div><b>10,355 km</b>Vías afectadas</div></div>
-<p><strong>Calpi concentra el mayor impacto humano registrado.</strong> Un solo registro de 2025 aporta 715 de las 965 personas impactadas. Conviene contrastar ese dato con el informe del evento. Lizarzaburu tiene más registros (14) y viviendas afectadas (30).</p>
-<p>Las 965 corresponden a 956 personas afectadas directamente y 9 damnificadas. Las evacuaciones se informan aparte. El inventario también registra afectaciones a 2 establecimientos educativos, 10 de salud y un puente. Los ceros pueden reflejar falta de reporte.</p>
-<div class="downloads"><a download href="recurrencia.csv">↓ Cuadrículas · CSV</a><a download href="impacto_zona.csv">↓ Impactos por parroquia</a><a download href="impacto_AT.csv">↓ Impactos por año</a></div></section>
-<section><h2>Reportes de inundación por territorio</h2>
-<p>Esta serie se mantiene separada de la matriz para evitar duplicaciones. El ECU 911 registró diez reportes en la serie revisada de enero de 2025 a octubre de 2026. Sin coordenadas de incidente, se conservan a escala cantonal o parroquial. Un reporte no equivale necesariamente a un evento independiente.</p>
-<div id="bars"></div><details><summary>Ver fechas de los reportes</summary><div id="events"></div></details></section>
-<section id="metodo"><h2>Cómo interpretar los resultados</h2>
-<details open><summary>Recurrencia histórica y controles</summary>
+<p><strong>Uso para planificación.</strong> Las áreas y los círculos indican dónde revisar la exposición. No delimitan una inundación actual ni predicen daños, evacuaciones o cierres. Consulte los <a href="https://servicios.inamhi.gob.ec/">avisos oficiales del INAMHI</a>.</p>
+<div id="metodo"><h2>Cómo interpretar los resultados</h2>
+<details><summary>Recurrencia histórica y controles</summary>
 <p>Fuente de trabajo aportada al proyecto, matriz de eventos adversos del cantón 2010–17/12/2026. De 1.338 filas se seleccionaron las 43 clasificadas como inundación. Se excluyeron aluviones y lluvias intensas. No hubo coincidencias exactas de coordenadas, fecha y hora. La cobertura puede variar por año.</p>
 <p>Los cinco anillos de 95, 245, 460, 690 y 920 metros siguen el estilo del visor de Seguridad Ciudadana. El mapa público representa centros de celdas de 1 km² y aumenta la intensidad por cada fecha distinta en la misma celda. Los colores se superponen visualmente. Se resaltan las parroquias con alguna celda de dos o más fechas. Es una visualización descriptiva, sin estimación estadística de densidad ni simulación hidráulica.</p><p>Se contaron fechas distintas por celda de 1 km de lado. Nueve celdas presentan dos o más fechas. A 500 m de lado son siete. El resultado depende de la escala, la ubicación registrada y los límites de la malla. Indica concentración histórica, sin prueba de significación estadística. Dos registros discrepan entre parroquia declarada y posición. La tabla por parroquia respeta la declaración y el mapa usa la posición agregada.</p>
 <p>34 de 43 posiciones tocan la clase alta o muy alta, incluida una en un límite con clase media. Las 43 intersectan la zona de influencia ENOS. El posible uso de antecedentes comunes impide tratar esas coincidencias como validación independiente o como precisión del pronóstico.</p></details>
@@ -56,5 +63,25 @@
 <p>Cartografía base de Riobamba, Plan ENOS y capas EMAPAR de redes pluvial y combinada del expediente local. La longitud es un inventario de trazados y no mide capacidad hidráulica. Cero indica que no se identificaron trazados en ese radio en la capa. Salud y educación corresponden a registros de instalaciones, sin verificación de funcionamiento. Solo se computa la red vial provincial en el indicador de vías.</p>
 <p>Los escenarios suponen lluvia uniforme durante 24 horas. Un milímetro sobre un kilómetro cuadrado equivale a 1.000 m³. El volumen precipitado no equivale a agua acumulada en calles. Para calcular profundidad, afectación de viviendas y pérdidas se necesitan topografía detallada, drenaje calibrado, inventarios de inmuebles, valores y daños observados. El simulador de lluvia funciona sin imágenes Sentinel-1 ni cambia las alertas del pronóstico.</p>
 <p>Cálculos en UTM 17 sur, EPSG:32717. Límites simplificados para visualización. <a href="../estudio/fuentes_ecu911.csv">Fuentes mensuales del ECU 911</a>.</p></details>
-<div class="downloads"><a download href="sitios.csv">↓ Sitios · CSV</a><a download href="exposicion.csv">↓ 16 parroquias · CSV</a><a download href="reportes.csv">↓ Reportes · CSV</a></div></section>
-</main><script src="../leaflet.js"></script><script src="../territorio.js"></script><script src="datos.js"></script><script src="historia.js"></script><script src="mapa.js?v=continuo1"></script><script src="canton/modelo.js"></script><script src="canton/urbano.js"></script><script src="canton/zonas.js"></script><script src="canton/continuo.js"></script><script>go("continuo")</script></body></html>
+<div class="downloads"><a download href="sitios.csv">↓ Sitios · CSV</a><a download href="exposicion.csv">↓ 16 parroquias · CSV</a><a download href="reportes.csv">↓ Reportes · CSV</a></div></div>
+</details><details class="extraRio"><summary>Impactos registrados · 2011–2026</summary>
+<p>La matriz cantonal contiene 43 registros clasificados como inundación entre el 15 de febrero de 2011 y el 22 de noviembre de 2026. Los impactos se acumulan por registro. Una misma persona, vivienda o vía puede aparecer en más de uno.</p>
+<div class="stats impactos"><div><b>965</b>Personas impactadas</div><div><b>75</b>Viviendas afectadas</div><div><b>33</b>Personas evacuadas</div><div><b>10,355 km</b>Vías afectadas</div></div>
+<p><strong>Calpi concentra el mayor impacto humano registrado.</strong> Un solo registro de 2025 aporta 715 de las 965 personas impactadas. Conviene contrastar ese dato con el informe del evento. Lizarzaburu tiene más registros (14) y viviendas afectadas (30).</p>
+<p>Las 965 corresponden a 956 personas afectadas directamente y 9 damnificadas. Las evacuaciones se informan aparte. El inventario también registra afectaciones a 2 establecimientos educativos, 10 de salud y un puente. Los ceros pueden reflejar falta de reporte.</p>
+<div class="downloads"><a download href="recurrencia.csv">↓ Cuadrículas · CSV</a><a download href="impacto_zona.csv">↓ Impactos por parroquia</a><a download href="impacto_AT.csv">↓ Impactos por año</a></div></details>
+<details class="extraRio"><summary>Reportes de inundación por territorio</summary>
+<p>Esta serie se mantiene separada de la matriz para evitar duplicaciones. El ECU 911 registró diez reportes en la serie revisada de enero de 2025 a octubre de 2026. Sin coordenadas de incidente, se conservan a escala cantonal o parroquial. Un reporte no equivale necesariamente a un evento independiente.</p>
+<div id="bars"></div><details><summary>Ver fechas de los reportes</summary><div id="events"></div></details></details>
+<p class="credits">Contiene datos Copernicus DEM modificados y datos Sentinel modificados de 2025. Vías © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap · ODbL</a>.</p></section>
+
+<script>
+function abrirFichaRio(){
+ if(location.hash==='#ficha'||location.hash==='#metodo'){
+ document.getElementById('ficha').open=true;
+ document.querySelector(location.hash).scrollIntoView({block:'start'})
+ }}
+window.addEventListener('hashchange',abrirFichaRio);
+document.querySelector('a[href="#ficha"]').addEventListener('click',()=>{document.getElementById('ficha').open=true});
+abrirFichaRio();
+</script></main><script src="../leaflet.js"></script><script src="../territorio.js"></script><script src="datos.js"></script><script src="historia.js"></script><script src="mapa.js?v=continuo1"></script><script src="canton/modelo.js"></script><script src="canton/urbano.js"></script><script src="canton/zonas.js"></script><script src="canton/continuo.js"></script><script>go("continuo")</script></body></html>
