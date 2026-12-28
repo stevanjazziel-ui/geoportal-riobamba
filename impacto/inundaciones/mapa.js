@@ -64,9 +64,10 @@ function historical(){
 }
 
 function go(m,focus=false){
- mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+ continuo.exit();mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
  const pts=m==='puntos',rank=m==='prioridad',s=sites[site],z=D.zonas[zone]||D.total;
  grid.clearLayers();toggle('alta',m==='zonas'||m==='lluvia');toggle('puntos',pts||rank);markers();
+ if(m==='continuo'){continuo.enter();return}
  if(m==='hist'){shapes.forEach(f=>f.setStyle({weight:1,fillOpacity:.015}));historical();return}
  shapes.forEach((f,i)=>f.setStyle({fillColor:'#41647f',color:!pts&&!rank&&zone===i?'#143555':'#41647f',weight:!pts&&!rank&&zone===i?3:1,fillOpacity:!pts&&!rank&&zone===i?.08:.015}));
  if(pts&&focus)map.setView(coord(s),16,{animate:false});else if(pts||rank)fit(allBounds);else fit(zone<0?territorio.bounds:shapes[zone].getBounds());
@@ -93,4 +94,3 @@ $('#reset').onclick=()=>{if(mode==='hist'){go('hist');fit(territorio.bounds);ret
 const counts={};for(const r of D.reportes)counts[r.territorio]=(counts[r.territorio]||0)+r.cantidad;
 $('#bars').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div><span>'+(k==='RIOBAMBA'?'Cabecera cantonal':k)+'</span><i style="width:'+v/6*100+'%"></i><b>'+v+'</b></div>').join('');
 $('#events').innerHTML=D.reportes.map(r=>r.fecha+' · '+r.territorio).join('<br>');
-go('hist');
