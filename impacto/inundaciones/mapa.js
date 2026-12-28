@@ -92,5 +92,5 @@ function go(m,focus=false){
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>go(b.dataset.mode));
 $('#reset').onclick=()=>{if(mode==='hist'){go('hist');fit(territorio.bounds);return}zone=-1;go(mode==='lluvia'?mode:'zonas')};
 const counts={};for(const r of D.reportes)counts[r.territorio]=(counts[r.territorio]||0)+r.cantidad;
-$('#bars').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div><span>'+(k==='RIOBAMBA'?'Cabecera cantonal':k)+'</span><i style="width:'+v/6*100+'%"></i><b>'+v+'</b></div>').join('');
-$('#events').innerHTML=D.reportes.map(r=>r.fecha+' · '+r.territorio).join('<br>');
+if ($('#bars')) $('#bars').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div><span>'+(k==='RIOBAMBA'?'Cabecera cantonal':k)+'</span><i style="width:'+v/6*100+'%"></i><b>'+v+'</b></div>').join('');
+if ($('#events')) $('#events').innerHTML=D.reportes.map(r=>r.fecha+' · '+r.territorio).join('<br>');
