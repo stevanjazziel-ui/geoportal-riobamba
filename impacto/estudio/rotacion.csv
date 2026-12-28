@@ -1,0 +1,28 @@
+﻿ventana;objetivo;anio_excluido;regla;dias;aciertos;omitidos;falsos
+inicio07;90;2024;max8_jma1;310;3;1;38
+inicio07;75;2024;max15_jma1;310;2;2;15
+inicio07;50;2024;max15_jma5;310;1;3;9
+inicio07;90;2025;max3;355;4;0;261
+inicio07;75;2025;max12_jma1;355;3;1;57
+inicio07;50;2025;max15_jma5;355;2;2;21
+inicio07;90;2026;max3;326;2;0;211
+inicio07;75;2026;max12_jma1;326;2;0;46
+inicio07;50;2026;max15_jma1;326;2;0;39
+civil;90;2024;max5_jma3;308;2;2;42
+civil;75;2024;max10_jma3;308;2;2;22
+civil;50;2024;max15_jma3;308;1;3;9
+civil;90;2025;sin candidato;355;;;
+civil;75;2025;max3;355;4;0;267
+civil;50;2025;max10_jma5;355;1;3;33
+civil;90;2026;sin candidato;324;;;
+civil;75;2026;max5_jma3;324;2;0;60
+civil;50;2026;max15_jma3;324;1;1;31
+fin07;90;2024;sin candidato;309;;;
+fin07;75;2024;max3;309;3;1;157
+fin07;50;2024;max3;309;3;1;157
+fin07;90;2025;sin candidato;355;;;
+fin07;75;2025;max3;355;2;1;263
+fin07;50;2025;max3;355;2;1;263
+fin07;90;2026;sin candidato;326;;;
+fin07;75;2026;sin candidato;326;;;
+fin07;50;2026;max3_jma1;326;0;2;139
