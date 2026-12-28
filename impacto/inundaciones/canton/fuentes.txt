@@ -1,0 +1,111 @@
+RIOBAMBA  |  Catálogo y procedencia  |  28 diciembre 2026
+
+Base local
+Matriz cantonal de eventos adversos 2010–17/12/2026. Se retienen 43 inundaciones y se separan 38 registros asociados. Sin publicación de la matriz original.
+CONALI / CNE 2022, límite vectorial verificado en dos copias. GADM Riobamba, PDOT y cartografía municipal disponible en el proyecto, hidrografía Rio_l, amenaza, ENOS, red de drenaje, MDT urbano 3 m y equipamientos. Las fechas y licencias de las capas locales sin metadatos completos quedan sin certificar. Se publican resultados derivados. Verificar permisos antes de redistribuir originales. No se obtuvo una serie georreferenciada independiente del COE ni del PUGS.
+https://www.gadmriobamba.gob.ec/
+https://www.geoportaligm.gob.ec/proyecto_nacional/
+https://www.datosabiertos.gob.ec/
+SNGR · catálogo de eventos peligrosos 2023, CC BY según ficha. Libro histórico consultado para deduplicación, 18 coincidencias.
+https://data.amerigeoss.org/dataset/eventos-peligrosos-2023
+https://nube.gestionderiesgos.gob.ec/index.php/s/TsitSZMBbzgEZtS/download
+https://planetarycomputer.microsoft.com/api/stac/v1/
+https://data.chc.ucsb.edu/products/CHIRPS/v2.0/global_annual/tifs/
+https://registry.opendata.aws/copernicus-dem/
+Producido utilizando Copernicus WorldDEM-30 © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, facilitado bajo COPERNICUS por la Unión Europea y ESA. Todos los derechos reservados.
+
+Fuentes y alternativas consultadas
+Los informes, mapas y artículos sin licencia explícita se citan solo para consulta. Las fichas de catálogo describen familias de productos. Las descargas específicas de imágenes se procesaron localmente.
+
+SNGR · SitRep. Contexto, sin geocodificación adicional
+https://www.gestionderiesgos.gob.ec/wp-content/uploads/2026/12/SitRep_No_118_Lluvias_29082026_al_01122026_10h00-1.pdf#page=10
+
+ECU 911 · Emergencias sin posición precisa, contraste
+https://www.ecu911.gob.ec/ecu-911-coordina-la-atencion-por-fuertes-lluvias-en-riobamba-chimborazo/
+
+Primicias · Lluvia de 2026, contexto periodístico
+https://www.primicias.ec/sociedad/lluvia-granizo-riobamba-chimborazo-inundaciones-fenomeno-nino-137386/
+
+Prefectura de Chimborazo · Referencia provincial, sin altas puntuales
+https://chimborazo.gob.ec/principal/?page_id=2538
+
+IGM · Cartografía de referencia. Sin MDT cantonal de mayor detalle certificado para esta corrida
+https://www.geoportaligm.gob.ec/portal/?wpfb_dl=33#page=2
+
+INAMHI · Referencia meteorológica. Sin serie horaria homogénea integrada
+https://servicios.inamhi.gob.ec/
+
+INEC · CPV 2022, localidades y manzanas. Solo aproximación local agregada
+https://idgn.ecuadorencifras.gob.ec/server/rest/services/Cartografia_Censal_WMS_2022/MapServer
+
+Ambiente · Cobertura de referencia. Se usó cartografía local de 2020
+https://snmb.ambiente.gob.ec/snmb/?page_id=713
+
+IIGE · Referencia regional. Se prefirió geomorfología local
+https://www.geoenergia.gob.ec/iige-presenta-el-atlas-geologico-sur-del-ecuador-una-herramienta-para-el-conocimiento-tecnico-y-la-gestion-de-recursos-en-el-territorio-ecuatoriano/
+
+EPN · Río Chibunga, contraste bibliográfico
+https://bibdigital.epn.edu.ec/handle/15000/22579
+
+FABDEM · 1 segundo de arco. Licencia CC BY-NC-SA, uso restringido. Sin integración ni redistribución
+https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/
+
+ALOS AW3D30 · JAXA, DSM ~30 m, observaciones 2006–2011. Comparación interna bajo condiciones JAXA
+https://www.eorc.jaxa.jp/ALOS/en/aw3d30/aw3d30v21_format_e.pdf#page=4
+
+Copernicus GLO-30 · DSM, 1 segundo de arco, seis teselas regionales. Licencia pública con atribución
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+
+Sentinel-1 · Referencia SAR. Se procesaron cuatro escenas RTC VV en malla de 10 m mediante Planetary Computer, 2025. Datos Copernicus modificados
+https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S1_GRD
+
+Sentinel-2 · L2A junio y julio de 2025, verde e infrarrojo 10 m, SCL 20 m. Datos Copernicus modificados
+https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED
+
+CHIRPS · v2, 0,05 grados, referencia del producto
+https://developers.google.com/earth-engine/datasets/catalog/UCSB-CHG_CHIRPS_DAILY
+
+HydroRIVERS · Derivación global a 15 segundos de arco, licencia HydroSHEDS. Se priorizó la red local por escala
+https://www.hydrosheds.org/products/hydrorivers
+
+ESA WorldCover 2021 · 10 m, CC BY 4.0 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data processed by ESA WorldCover consortium
+https://esa-worldcover.org/en/about/about
+
+JRC Global Surface Water · 30 m, estacionalidad. Fuente EC JRC / Google, Pekel et al. 2016. Solo máscara
+https://global-surface-water.appspot.com/download
+
+OpenStreetMap · Red y calles vectoriales, fecha del extracto local sin verificar. © colaboradores OpenStreetMap, ODbL 1.0. Derivado vial disponible en vias.js bajo ODbL
+https://www.openstreetmap.org/copyright/attribution-guide
+
+Google Earth Engine · Plataforma con registro y condiciones según uso. Se usó procesamiento local con recursos STAC públicos
+https://earthengine.google.com/noncommercial/
+
+AWS · Referencia de RTC. Se prefirió Planetary Computer para coincidencia de fechas
+https://registry.opendata.aws/sentinel-1-rtc-indigo/
+
+Landsat Collection 2 · 30 m, dos fechas de 2025, USGS, dominio público. Máscara de calidad y comparación óptica
+https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC08_C02_T2
+
+GPM IMERG · 0,1 grados, 30 minutos. Referencia NASA, sin incorporación por escala y falta de calibración local
+https://developers.google.com/earth-engine/datasets/catalog/NASA_GPM_L3_IMERG_V07
+
+El Universo · Diciembre 2014. Evidencia documental, sin punto
+https://www.eluniverso.com/noticias/2014/12/22/nota/4370146/lluvias-causaron-inundaciones-derrumbes-danos-propiedades/
+
+SNGR · Informes oficiales de temporada, contraste
+https://www.gestionderiesgos.gob.ec/wp-content/uploads/2025/07/SitRep-No-05-Lluvias-30062025-al-04072025-17h00.pdf#page=1
+
+Datos abiertos Ecuador · Catálogo de susceptibilidad, referencia. Contraste con las capas municipales locales
+https://www.datosabiertos.gob.ec/dataset/mapa-susceptibilidad-a-inundaciones-escala-1-25-000
+
+CHIRPS v2 · Tres acumulados anuales 2022 a 2024. Climate Hazards Center, UCSB, datos públicos con atribución, Funk et al. 2015
+https://www.chc.ucsb.edu/data/chirps
+
+ECU 911 · Registro documental, sin nueva posición
+https://www.ecu911.gob.ec/ecu-911-coordina-la-atencion-por-fuertes-lluvias-en-riobamba-chimborazo/
+
+ESPOCH · Referencia académica, sin alta adicional
+https://cimogsys.espoch.edu.ec/direccion-publicaciones/public/docs/books/2019-09-19-201924-99%20PLANEACI%C3%93N%20ESTRATEGICA%20APLICADA%20AL%20SECTOR%20P%C3%9ABLICO%20EN%20EL%20ECUADOR%20TOMO%201.pdf#page=60
+
+ECU 911 · 05/03/2016, ubicación aproximada mediante cruce de calles, único evento nuevo
+https://www.ecu911.gob.ec/ecu-911-riobamba-coordino-acciones-de-ayuda-para-una-vivienda-inundada/
