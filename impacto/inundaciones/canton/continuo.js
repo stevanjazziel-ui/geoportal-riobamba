@@ -130,4 +130,6 @@ const continuo=(()=>{
  wrap.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>choose(b.dataset.model));
  return {enter,exit}
 })();
-
+if ('ResizeObserver' in window) {
+ new ResizeObserver(() => map.invalidateSize({animate:false,debounceMoveend:true})).observe(map.getContainer());
+}
