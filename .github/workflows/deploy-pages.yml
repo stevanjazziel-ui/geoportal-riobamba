@@ -8,6 +8,9 @@ on:
   schedule:
     # Ecuador continental (UTC-5): 07:00 y 20:00
     - cron: '0 1,12 * * *'
+    # Reintentos de las 07:15, 07:35 y 08:00 si falta el turno de la mañana.
+    - cron: '15,35 12 * * *'
+    - cron: '0 13 * * *'
     # Revisión nocturna a las 20:12 y 20:37. Omite turnos ya publicados.
     - cron: '12,37 1 * * *'
 
