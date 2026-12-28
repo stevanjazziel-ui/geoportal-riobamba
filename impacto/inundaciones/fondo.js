@@ -2,7 +2,20 @@
 window.fondoRio=(()=>{
  const streets=Object.values(map._layers).find(l=>l instanceof L.TileLayer);
  const credit='EOxCloudless <a href="https://cloudless.eox.at">https://cloudless.eox.at</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>';
- const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{
+ const ResilientTiles=L.TileLayer.extend({
+   createTile(coords,done){
+     let tried=false;
+     return L.TileLayer.prototype.createTile.call(this,coords,(error,img)=>{
+       if(!error||tried||!this._map){done(error,img);return}
+       tried=true;
+       setTimeout(()=>{
+         if(!this._map||!img.isConnected)return;
+         img.src=this.getTileUrl(coords);
+       },550);
+     })
+   }
+ });
+ const sat=new ResilientTiles('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{
    maxNativeZoom:14,maxZoom:18,attribution:credit,updateWhenIdle:true
  });
  const ctl=L.control({position:'topright'});
@@ -31,7 +44,7 @@ window.fondoRio=(()=>{
  }
  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{manual=b.dataset.fondo==='sat';show(manual)});
  function unavailable(){
-   if(map.hasLayer(sat)){manual=false;show(false,true)}
+   if(map.hasLayer(sat)){manual=null;show(false,true)}
  }
  sat.on('loading',()=>{
    clearTimeout(timer);
