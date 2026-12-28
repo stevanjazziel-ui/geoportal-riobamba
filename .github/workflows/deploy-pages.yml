@@ -8,6 +8,8 @@ on:
   schedule:
     # Ecuador continental (UTC-5): 07:00 y 20:00
     - cron: '0 1,12 * * *'
+    # Revisión nocturna a las 20:12 y 20:37. Omite turnos ya publicados.
+    - cron: '12,37 1 * * *'
 
 permissions:
   contents: read
@@ -16,10 +18,24 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  turno:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      renovar: ${{ steps.control.outputs.renovar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - id: control
+        run: python3 .github/turno.py decidir
   deploy:
+    needs: turno
+    if: needs.turno.outputs.renovar == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -39,7 +55,9 @@ jobs:
       - name: Actualizar el visor de impacto
         env:
           TZ: America/Guayaquil
-        run: python3 impacto/actualizar.py
+        run: |
+          python3 impacto/actualizar.py
+          python3 .github/turno.py local
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -52,3 +70,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Confirmar turno en el visor público
+        run: python3 .github/turno.py publico
