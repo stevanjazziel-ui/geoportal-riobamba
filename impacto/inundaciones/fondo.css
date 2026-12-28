@@ -1,0 +1,8 @@
+.fondoRio{max-width:205px;font:600 13px/1.2 system-ui,sans-serif;color:#143652}
+.fondoRio div{display:flex;gap:2px;padding:3px;background:white;border-radius:9px;box-shadow:0 1px 6px #0005}
+.fondoRio button{padding:8px 10px;border:0;border-radius:6px}
+.fondoRio span:not([hidden]){display:block;background:#fff5dc;margin-top:5px;padding:7px;border-radius:6px}
+#map.satellite .leaflet-control-attribution{white-space:normal;max-width:min(640px,90vw);background:#fffffff0;font-size:11px;line-height:1.3;padding:3px 6px}
+.continuous #map:not(.satellite) .leaflet-tile-pane{filter:grayscale(1) opacity(.58)}
+
+@media(max-width:540px){.fondoRio button{font-size:12px;padding:7px}.fondoRio{max-width:172px}}

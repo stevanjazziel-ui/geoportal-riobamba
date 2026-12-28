@@ -64,7 +64,7 @@ function historical(){
 }
 
 function go(m,focus=false){
- continuo.exit();mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+ continuo.exit();mode=m;window.fondoRio?.modo(m);document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
  const pts=m==='puntos',rank=m==='prioridad',s=sites[site],z=D.zonas[zone]||D.total;
  grid.clearLayers();toggle('alta',m==='zonas'||m==='lluvia');toggle('puntos',pts||rank);markers();
  if(m==='continuo'){continuo.enter();return}

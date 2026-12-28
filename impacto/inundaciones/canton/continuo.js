@@ -2,7 +2,7 @@
 const continuo=(()=>{
  const root='canton/',S=window.resultado,C=window.capas;
  const main=L.layerGroup(),fx=L.layerGroup(),marks=L.layerGroup();
- const tile=Object.values(map._layers).find(l=>l instanceof L.TileLayer);
+
  const name={A:'Densidad histórica',B:'Superficie aportante',C:'Coincidencia espacial'};
  const style={radar:{color:'#c40085',fillColor:'#ff68cd'},corredores:{color:'#005bb6'},edif:{color:'#6b21a8',fillColor:'#dd91fd'},equipos:{color:'#006347',fillColor:'#36e58e'},vias:{color:'#321846'}};
  const vectors={},pending={};
@@ -100,7 +100,7 @@ const continuo=(()=>{
  map.closePopup();map.off('click',click);map.off('move zoomend resize',split);
  [main,marks,fx,overlay,focus].filter(Boolean).forEach(l=>map.removeLayer(l));focus=null;overlay=null;
  $('#cutline').hidden=true;wrap.hidden=true;$('.legend').hidden=false;$('#picker').hidden=false;$('#info').hidden=false;
- tile.getContainer().style.filter='';shapes.forEach(f=>f.addTo(map));$('#map').parentElement.classList.remove('continuous')
+ shapes.forEach(f=>f.addTo(map));$('#map').parentElement.classList.remove('continuous')
  }
  function choose(k){
  selected=k;
@@ -111,8 +111,8 @@ const continuo=(()=>{
  function enter(){
  wrap.hidden=false;$('.legend').hidden=true;$('#picker').hidden=true;$('#info').hidden=true;$('#map').parentElement.classList.add('continuous');
  shapes.forEach(f=>map.removeLayer(f));toggle('plan',false);
- world();tile.getContainer().style.filter='grayscale(1) opacity(.58)';
- overlay=L.geoJSON(C.urbano,{interactive:false,style:{color:'#24415c',weight:1.3,fill:false}}).addTo(map);
+ world();
+ overlay=L.geoJSON(C.urbano,{interactive:false,style:{color:'#127d86',weight:1.8,fill:false}}).addTo(map);
  main.addTo(map);fx.addTo(map);marks.addTo(map);
  map.on('click',click);map.on('move zoomend resize',split);
  map.invalidateSize();world();choose('C');requestAnimationFrame(()=>{map.invalidateSize();world()})
@@ -126,7 +126,7 @@ const continuo=(()=>{
  $('#baseLayer').onchange=paint;$('#alpha').oninput=paint;$('#cut').oninput=split;
  $('#urbanView').onclick=()=>{clearzone();map.setView([-1.666,-78.65],13,{animate:false})};
  $('#ruralView').onclick=()=>{clearzone();$('#ly_radar').checked=true;paint();vectorsOn();map.setView([-1.6062,-78.54757],16,{animate:false});results.textContent='Quimiag · cambio de radar sin confirmación óptica. No se incorporó al modelo.'};
- $('#restore').onclick=()=>{wrap.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);$('#yrs').value='0';$('#cut').value=50;$('#alpha').value=82;map.closePopup();world();choose('C')};
+ $('#restore').onclick=()=>{wrap.querySelectorAll('input[type=checkbox]').forEach(x=>x.checked=false);$('#yrs').value='0';$('#cut').value=50;$('#alpha').value=map.getContainer().classList.contains('satellite')?52:82;map.closePopup();world();choose('C')};
  wrap.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>choose(b.dataset.model));
  return {enter,exit}
 })();

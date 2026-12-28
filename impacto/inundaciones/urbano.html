@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Riobamba · Inundaciones y exposición</title>
-<link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="estilo.css?v=calor1"><link rel="stylesheet" href="continuo/continuo.css"></head>
+<link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="estilo.css?v=calor1"><link rel="stylesheet" href="continuo/continuo.css"><link rel="stylesheet" href="fondo.css?v=sat1"></head>
 <body><header><a href="index.html" class="back">← Volver al estudio cantonal</a><span>GESTIÓN DEL RIESGO &nbsp; / &nbsp; ESTUDIO EXPERIMENTAL</span></header>
 <main><div class="intro"><div><h1>Inundaciones en Riobamba</h1><p>Sitios atendidos, exposición y escenarios de lluvia · Corte del 28 de diciembre de 2026</p></div><a href="#metodo">Fuentes y límites ↓</a></div>
 <div class="tabs"><button data-mode="continuo">Puntos calientes de inundaciones</button><button data-mode="hist" aria-pressed="true">Histórico cantonal</button><button data-mode="puntos">Sitios de atención</button><button data-mode="zonas">Exposición</button><button data-mode="lluvia">Simular lluvia</button><button data-mode="prioridad">Prioridades</button></div>
@@ -54,4 +54,4 @@
 <p>Los escenarios suponen lluvia uniforme durante 24 horas. Un milímetro sobre un kilómetro cuadrado equivale a 1.000 m³. El volumen precipitado no equivale a agua acumulada en calles. Para calcular profundidad, afectación de viviendas y pérdidas se necesitan topografía detallada, drenaje calibrado, inventarios de inmuebles, valores y daños observados. El módulo no usa imágenes Sentinel-1 ni cambia las alertas del pronóstico.</p>
 <p>Cálculos en UTM 17 sur, EPSG:32717. Límites simplificados para visualización. <a href="../estudio/fuentes_ecu911.csv">Fuentes mensuales del ECU 911</a>.</p></details>
 <div class="downloads"><a download href="sitios.csv">↓ Sitios · CSV</a><a download href="exposicion.csv">↓ 16 parroquias · CSV</a><a download href="reportes.csv">↓ Reportes · CSV</a></div></section>
-</main><script src="../leaflet.js"></script><script src="../territorio.js"></script><script src="datos.js"></script><script src="historia.js"></script><script src="mapa.js?v=rueda1"></script><script src="continuo/modelo.js"></script><script src="continuo/urbano.js"></script><script src="continuo/zonas.js"></script><script src="continuo/continuo.js"></script><script>go("continuo")</script></body></html>
+</main><script src="../leaflet.js"></script><script src="../territorio.js"></script><script src="datos.js"></script><script src="historia.js"></script><script src="mapa.js?v=sat1"></script><script src="continuo/modelo.js"></script><script src="continuo/urbano.js"></script><script src="continuo/zonas.js"></script><script src="continuo/continuo.js?v=sat1"></script><script src="fondo.js?v=sat1"></script><script>go("continuo")</script></body></html>
