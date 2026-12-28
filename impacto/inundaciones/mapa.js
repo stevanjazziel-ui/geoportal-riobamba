@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),D=window.riodata,F=territorio.features,
  fmt=(x,n=0)=>x.toLocaleString('es-EC',{maximumFractionDigits:n}),
- map=L.map('map',{scrollWheelZoom:false}), group=L.layerGroup().addTo(map),circle=L.layerGroup().addTo(map);
+ map=L.map('map',{scrollWheelZoom:true}), group=L.layerGroup().addTo(map),circle=L.layerGroup().addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 let mode='hist',site=5,zone=-1,mm=20;
 const coord=s=>[s.lat,s.lon],sites=D.sitios,allBounds=L.latLngBounds(sites.map(coord));
