@@ -22,25 +22,53 @@ const stats=p=>'<div class="stats">'+p.map(([v,k])=>'<div><b>'+v+'</b>'+k+'</div
 const note=s=>'<p class="call">'+s+'</p>';
 const grid=L.layerGroup(),histCells=window.historia.celdas;
 const palette=['','#f3d69a','#e47b38','#a62436'];
+let heat=true;
+const rings=[[920,'#9bd8ff',.10],[690,'#fff176',.18],[460,'#ff9f1c',.28],[245,'#ff3b30',.44],[95,'#b00020',.68]];
+const center=c=>[(c.limites[1]+c.limites[3])/2,(c.limites[0]+c.limites[2])/2];
+const privatePoints=window.localFloodPoints;
+const recurrent=new Set(histCells.filter(c=>c.dias>1).flatMap(c=>c.zona.split(' / ')));
+map.createPane('heat');map.getPane('heat').style.zIndex=435;
 function historical(){
- $('#picker').innerHTML='<label for="cell">Recurrencia por km²</label><select id="cell"><option value="-1">Todas las celdas con registros</option>'+histCells.map((c,i)=>'<option value="'+i+'">'+c.zona+' · '+c.id+' · '+c.dias+' fechas</option>').join('')+'</select>';
- const boxes=[];
- function select(i){
+ const exact=heat&&!!privatePoints;
+ const controls='<div class="viewButtons"><button id="heat" aria-pressed="'+heat+'">Mapa de calor</button><button id="squares" aria-pressed="'+!heat+'">Cuadrícula</button></div>';
+ $('#picker').innerHTML=controls+'<label for="cell">Recurrencia por km²</label><select id="cell"><option value="-1">Todas las celdas con registros</option>'+histCells.map((c,i)=>'<option value="'+i+'">'+c.zona+' · '+c.id+' · '+c.dias+' fechas</option>').join('')+'</select>';
+ $('#heat').onclick=()=>{heat=true;go('hist')};$('#squares').onclick=()=>{heat=false;go('hist')};
+ shapes.forEach((f,i)=>f.setStyle({color:heat?'#263a33':'#41647f',weight:heat?2.4:1,fillColor:heat?(recurrent.has(D.zonas[i].nombre)?'#c86670':'#d8eadf'):'#41647f',fillOpacity:heat?.22:.015}));
+ const boxes=[],dots=[],locations=exact?privatePoints:histCells.map((c,i)=>({ll:center(c),i,times:c.dias}));
+ const bounds=L.latLngBounds(locations.map(l=>l.ll));
+ const heatKey='<div class="heatKey">'+[['#b00020','Núcleo'],['#ff9f1c','Concentración'],['#fff176','Entorno'],['#111827',exact?'Registro':'Centro de celda'],['#c86670','Parroquia con repetición'],['#d8eadf','Sin repetición identificada']].map(([k,n])=>'<span><i style="background:'+k+'"></i>'+n+'</span>').join('')+'</div>';
+ const squareKey='<p><b>Fechas distintas en la celda</b></p><div class="scale">'+[1,2,3].map(n=>'<span><i style="background:'+palette[n]+'"></i>'+n+(n===1?' fecha':' fechas')+'</span>').join('')+'</div>';
+ function select(i,overview=false){
   $('#cell').value=i;
   boxes.forEach((b,j)=>b.setStyle({weight:i===j?4:1,color:i===j?'#082b47':'#884333'}));
+  dots.forEach(([p,j])=>p.setRadius(i===j?6:3.8));
   const c=histCells[i];
-  if(c)fit(boxes[i].getBounds());else fit(L.featureGroup(boxes).getBounds());
-  $('#info').innerHTML='<h2>'+(c?c.zona:'34 fechas de inundación')+'</h2>'+stats(c?[[c.n,'Registros'],[c.dias,'Fechas distintas'],[c.anios,'Años distintos'],[c.id,'Celda UTM']]:[[43,'Registros'],[30,'Celdas con registros'],[9,'Celdas con repetición'],[3,'Celdas con tres fechas']])+'<p><b>Fechas distintas en la celda</b></p><div class="scale">'+[1,2,3].map(n=>'<span><i style="background:'+palette[n]+'"></i>'+n+(n===1?' fecha':' fechas')+'</span>').join('')+'</div><p>Dos celdas en Lizarzaburu y una en Velasco registran tres fechas cada una. Selecciona un cuadro para explorarlo.</p>'+note('La recurrencia indica dónde revisar antecedentes. Las celdas vacías carecen de registros en esta matriz. No indican ausencia de riesgo.');
+  if(c)fit(heat?L.latLng(center(c)).toBounds(2200):boxes[i].getBounds());
+  else if(heat&&!overview)fit(L.latLngBounds(histCells.filter(x=>x.dias===3).map(center)).pad(.68));
+  else fit(bounds.pad(.10));
+  $('#info').innerHTML='<div class="row"><h2>'+(c?c.zona:heat?'Concentración histórica':'34 fechas de inundación')+'</h2></div>'+ (heat?'<div class="zoomRow"><button id="urban">Zona urbana</button><button id="allpoints">Todos los sitios</button></div>':'')+stats(c?[[c.n,'Registros'],[c.dias,'Fechas distintas'],[c.anios,'Años distintos'],[c.id,'Celda UTM']]:[[43,'Registros del cantón'],[30,'Celdas con registros'],[9,'Celdas con repetición'],[3,'Celdas con tres fechas']])+(heat?heatKey:squareKey)+ '<p>Dos celdas de Lizarzaburu y una de Velasco tienen tres fechas de inundación cada una.</p>'+note(heat?(exact?'Vista local con posiciones de la matriz. ':'Cada punto representa el centro de una celda de 1 km². ' )+'Los anillos de hasta 920 m ilustran concentración histórica. No delimitan zonas inundadas.':'Elige una celda para ver sus registros. La falta de registros no implica ausencia de riesgo.');
+  if(heat){$('#urban').onclick=()=>select(-1);$('#allpoints').onclick=()=>select(-1,true)}
  }
- histCells.forEach((c,i)=>{const [w,s,e,n]=c.limites;boxes.push(L.rectangle([[s,w],[n,e]],{fillColor:palette[c.dias],fillOpacity:.78}).bindTooltip(c.zona+' · '+c.dias+' fecha(s)').on('click',()=>select(i)).addTo(grid))});
- grid.addTo(map);$('#cell').onchange=e=>select(+e.target.value);select(-1);
+ if(heat){
+  for(const [radius,fillColor,opacity] of rings)for(const l of locations){
+   L.circle(l.ll,{radius,fillColor,stroke:false,fillOpacity:1-(1-opacity)**l.times,interactive:false,pane:'heat',className:'heatRing'}).addTo(grid)
+  }
+  for(const {ll,i} of locations){
+   const c=histCells[i],tip=c.zona+' · '+c.dias+' fecha(s) en la celda '+c.id;
+   const p=L.circleMarker(ll,{radius:3.8,weight:.8,color:'#fff',fillColor:'#111827',fillOpacity:.95,pane:'heat',interactive:false,className:'heatCore'}).addTo(grid);
+   dots.push([p,i]);
+   L.circleMarker(ll,{radius:11,stroke:false,fillOpacity:0,pane:'heat'}).bindTooltip(tip).on('click',()=>select(i)).addTo(grid)
+  }
+ }else histCells.forEach((c,i)=>{const [w,s,e,n]=c.limites;boxes.push(L.rectangle([[s,w],[n,e]],{fillColor:palette[c.dias],fillOpacity:.78}).bindTooltip(c.zona+' · '+c.dias+' fecha(s)').on('click',()=>select(i)).addTo(grid))});
+ grid.addTo(map);$('#cell').onchange=e=>select(+e.target.value,+e.target.value===-1);select(-1);
 }
+
 function go(m,focus=false){
  mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
  const pts=m==='puntos',rank=m==='prioridad',s=sites[site],z=D.zonas[zone]||D.total;
  grid.clearLayers();toggle('alta',m==='zonas'||m==='lluvia');toggle('puntos',pts||rank);markers();
  if(m==='hist'){shapes.forEach(f=>f.setStyle({weight:1,fillOpacity:.015}));historical();return}
- shapes.forEach((f,i)=>f.setStyle({color:!pts&&!rank&&zone===i?'#143555':'#41647f',weight:!pts&&!rank&&zone===i?3:1,fillOpacity:!pts&&!rank&&zone===i?.08:.015}));
+ shapes.forEach((f,i)=>f.setStyle({fillColor:'#41647f',color:!pts&&!rank&&zone===i?'#143555':'#41647f',weight:!pts&&!rank&&zone===i?3:1,fillOpacity:!pts&&!rank&&zone===i?.08:.015}));
  if(pts&&focus)map.setView(coord(s),16,{animate:false});else if(pts||rank)fit(allBounds);else fit(zone<0?territorio.bounds:shapes[zone].getBounds());
  $('#picker').innerHTML=rank?'':('<label for="sel">'+(pts?'Cruce de referencia':'Área de análisis')+'</label><select id="sel">'+(pts?sites:[D.total,...D.zonas]).map((v,i)=>'<option value="'+(pts?i:i-1)+'">'+(pts?(i+1)+' · ':'')+v.nombre+'</option>').join('')+'</select>');
  if(!rank){$('#sel').value=pts?site:zone;$('#sel').onchange=e=>{if(pts)site=+e.target.value;else zone=+e.target.value;go(m,true)}}
