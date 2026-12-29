@@ -66,7 +66,7 @@ town.add(new Option('Todo el cantón',''))
 for(const r of [...rows].sort((a,b)=>a.c.localeCompare(b.c,'es')))town.add(new Option(r.c,r.cc))
 town.onchange=()=>select(rows.find(r=>r.cc===town.value))
 function select(r){if(r&&!r.flag)filter=false;current=r;town.value=r?.cc||'';map.fitBounds(r?shapes[r.cc].getBounds():polygons.getBounds(),{padding:[20,20]});render()}
-$('#home').onclick=()=>{day=-1;filter=false;select()}
+$('#home').onclick=()=>{topic='sit';day=-1;filter=false;select()}
 for(const [k,[label]] of Object.entries(topics)){
  const b=document.createElement('button');b.textContent=label;b.dataset.key=k
  b.onclick=()=>{topic=k;render()};$('nav').append(b)

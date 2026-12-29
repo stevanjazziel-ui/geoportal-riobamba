@@ -1,5 +1,10 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+if (location.pathname.endsWith('/inundaciones/') && !location.hash) {
+  location.replace('../index.html#sit/0601');
+}
+</script>
 <title>Riobamba · Inundaciones y exposición</title>
 <link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="estilo.css?v=calor1"><link rel="stylesheet" href="canton/continuo.css?v=alto1"><link rel="stylesheet" href="fondo.css?v=sat1"></head>
 <body><header><a href="../index.html" class="back">← Visor de Riobamba</a><span>GESTIÓN DEL RIESGO &nbsp; / &nbsp; ESTUDIO EXPERIMENTAL</span></header>
