@@ -2,7 +2,7 @@
 function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,library,noaa}){
  const ui=document.createElement('section');ui.id='track';ui.hidden=true;
  panel.querySelector('.satCard').after(ui);
- ui.innerHTML='<div class="trNote">Experimental · No es una alerta de lluvia</div><a class="toDash" href="validacion.html">Ver resultados de validación ↗</a><label>Observación<select id="trackDate"><option value="-2">Último cálculo en la nube</option><option value="-1">Consulta directa · NOAA</option><option value="0">Archivo · 27 dic 2026 · 14:00</option><option value="1">Archivo · 27 dic 2026 · 15:40</option><option value="2">Archivo · 28 dic 2026 · 16:20</option></select></label><div id="trackBody"></div><details><summary>Cómo interpretar las proyecciones</summary><p>Seguimiento experimental de zonas frías de al menos 10 × 10 km en promedio a −40 °C o menos. Se comparan tres barridos separados 20 minutos. Una trayectoria requiere dos desplazamientos compatibles.</p><p>La línea continua muestra 40 minutos previos. La discontinua prolonga el movimiento a velocidad constante desde el inicio del barrido. El círculo representa sensibilidad a cambios de velocidad, sin probabilidad asignada. Los cruces se calculan sobre la línea central.</p><p>En cinco días de diciembre de 2026, 54 de 71 posiciones a 30 min y 28 de 71 a 60 min conservaron nubosidad fría. Puede tratarse de otra nube. No se ha verificado lluvia ni granizo con esta prueba.</p></details>';
+ ui.innerHTML='<div class="trNote">Experimental · No es una alerta de lluvia</div><a class="toDash" href="validacion.html">Ver resultados de validación ↗</a><label>Observación<select id="trackDate"><option value="-2">Automático · Nube y NOAA</option><option value="-1">Consulta directa · NOAA</option><option value="0">Archivo · 27 dic 2026 · 14:00</option><option value="1">Archivo · 27 dic 2026 · 15:40</option><option value="2">Archivo · 28 dic 2026 · 16:20</option></select></label><div id="trackBody"></div><details><summary>Cómo interpretar las proyecciones</summary><p>Seguimiento experimental de zonas frías de al menos 10 × 10 km en promedio a −40 °C o menos. Se comparan tres barridos separados 20 minutos. Una trayectoria requiere dos desplazamientos compatibles.</p><p>La línea continua muestra 40 minutos previos. La discontinua prolonga el movimiento a velocidad constante desde el inicio del barrido. El círculo representa sensibilidad a cambios de velocidad, sin probabilidad asignada. Los cruces se calculan sobre la línea central.</p><p>En cinco días de diciembre de 2026, 54 de 71 posiciones a 30 min y 28 de 71 a 60 min conservaron nubosidad fría. Puede tratarse de otra nube. No se ha verificado lluvia ni granizo con esta prueba.</p></details>';
  const select=ui.querySelector('select'),body=ui.querySelector('#trackBody');
  let active=false,token=0,ctl,timer,frame,cores=[],chosen=0,horizon=30;
  const cache=new Map(),step=600000;
@@ -26,7 +26,7 @@ function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,libra
  function draw(){
    group.clearLayers();shade();
    const c=cores[chosen],n=cores.filter(x=>x.prior).length;
-   badge.textContent=(select.value==='-1'?'GOES-19':select.value==='-2'?'CÁLCULO EN NUBE':'ARCHIVO 2026')+' · '+clock(frame.t);
+   badge.textContent=(select.value==='-1'?'GOES-19':select.value==='-2'?(frame.issued?'CÁLCULO EN NUBE':'NOAA · RESPALDO'):'ARCHIVO 2026')+' · '+clock(frame.t);
    const row=(k,v)=>'<div class="convRow"><span>'+k+'</span><b>'+v+'</b></div>';
    if(!c){body.innerHTML='<p>Sin núcleos fríos que cumplan el criterio en esta toma. Puede llover localmente.</p>';return}
    let html='<div class="convTitle">'+n+' con trayectoria · '+cores.length+(cores.length===1?' núcleo frío':' núcleos fríos')+'</div><select id="trackCore" aria-label="Núcleo">'+cores.map((x,i)=>'<option value="'+i+'" '+(chosen===i?'selected':'')+'>Núcleo '+(i+1)+' · '+fmt(x.t)+' °C'+(x.prior?'':' · Sin trayectoria')+'</option>').join('')+'</select>';
@@ -66,7 +66,7 @@ function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,libra
  function display(f){
    frame=f;cores=recorrido.detect(...f.scans);chosen=0;
    document.querySelector('#satTime').textContent=clock(f.t)+' · Hora continental';
-   status.textContent=select.value==='-2'?'Calculado '+clock(f.issued)+' · Fin del barrido hace '+age(f.end):select.value==='-1'?'Fin del barrido hace '+age(f.end):'Ejemplo histórico de 2026 · Sin emisión de avisos';
+   status.textContent=select.value==='-2'&&!f.issued?'NOAA directo · Sin archivar · Fin del barrido hace '+age(f.end):select.value==='-2'?'Calculado '+clock(f.issued)+' · Fin del barrido hace '+age(f.end):select.value==='-1'?'Fin del barrido hace '+age(f.end):'Ejemplo histórico de 2026 · Sin emisión de avisos';
    draw()
  }
  async function refresh(){
@@ -83,20 +83,25 @@ function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,libra
        return
      }
      if(select.value==='-2'){
-       const r=await fetch('https://raw.githubusercontent.com/stevanjazziel-ui/geoportal-riobamba/monitoreo-goes/mapa.json?v='+Math.floor(Date.now()/60000),{signal,cache:'no-store'});
+      try{
+       const r=await fetch('https://raw.githubusercontent.com/stevanjazziel-ui/geoportal-riobamba/monitoreo-goes/mapa.json?v='+Math.floor(Date.now()/60000),{signal:AbortSignal.any([signal,AbortSignal.timeout(6500)]),cache:'no-store'});
        if(!r.ok)throw Error('Falta cálculo en nube');
        const f=await r.json();
        if(id!==token)return;
        if(!Number.isFinite(f.issued)||!Number.isFinite(f.t)||!Number.isFinite(f.end)||f.end>Date.now()+60000||Date.now()-f.end>1800000||f.scans.length!==3||f.scans.some(a=>a.length!==10201||a.some(x=>x!==null&&!Number.isFinite(x))))throw Error('Sin cálculo reciente');
-       if(frame?.t===f.t)status.textContent='Calculado '+clock(f.issued)+' · Fin del barrido hace '+age(f.end);
-       else display(f);
-       return
+       if(frame?.t===f.t&&frame.issued)status.textContent='Calculado '+clock(f.issued)+' · Fin del barrido hace '+age(f.end);
+       else if(!frame||f.t>=frame.t)display(f);
+       if(Date.now()-f.end<720000)return
+      }catch(e){if(id!==token||signal.aborted)throw e}
      }
      const now=Date.now(),h=Math.floor(now/3600000)*3600000;
      const [lib,...lists]=await Promise.all([library(),catalog(h,signal),catalog(h-3600000,signal)]);
      const files=lists.flat(),last=files[0];
      if(!last||now-last.end>1800000)throw Error('Barrido antiguo');
-     if(frame?.t===last.t&&frame.ht.every(a=>a.length)){status.textContent='Fin del barrido hace '+age(last.end);return}
+     if(id!==token||frame?.t>last.t)return;
+     if(frame?.t===last.t&&(frame.issued||frame.ht.every(a=>a.length))){
+       status.textContent=(frame.issued?'Calculado '+clock(frame.issued)+' · ':select.value==='-2'?'NOAA directo · Sin archivar · ':'')+'Fin del barrido hace '+age(last.end);return
+     }
      async function load(file,type){
        if(!file)throw Error('Falta un barrido');
        if(cache.has(file.url))return cache.get(file.url);
