@@ -160,3 +160,59 @@ window.fondoRio=(()=>{
  map.on('moveend zoomend resize layeradd layerremove',schedule);
  schedule();
 })();
+
+(()=>{
+ const old=$('#ly_edif'),panel=document.createElement('div');
+ old.parentElement.lastChild.textContent=' Huellas · inventario anterior';
+ panel.style.cssText='margin:10px 0;background:#eef6f6;border-radius:9px;padding:10px 12px;font-size:14px';
+ panel.innerHTML='<label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:700"><input id="ly_ms" type="checkbox" autocomplete="off"> Edificaciones expuestas a inundaciones</label>'+
+ '<div id="msInfo" hidden aria-live="polite" style="margin-top:7px;line-height:1.5"></div>';
+ $('#response').before(panel);
+ const input=$('#ly_ms'),info=$('#msInfo');
+ const pane=map.createPane('exposicionMS');
+ pane.style.zIndex=445;
+ const renderer=L.canvas({pane:'exposicionMS',padding:.2});
+ const credit='<a href="urbana/fuentes.txt" target="_blank" rel="noopener">Huellas · Microsoft</a>';
+ let layer,pending=false;
+ const total='#b80046',partial='#ffc34d';
+ function hide(){
+   info.hidden=true;
+   if(layer&&map.hasLayer(layer)){map.removeLayer(layer);map.removeLayer(renderer);map.attributionControl.removeAttribution(credit)}
+ }
+ function show(){
+   if(!input.checked||mode!=='continuo'){hide();return}
+   info.hidden=false;
+   if(!window.expuestasRio){
+     if(pending)return;
+     pending=true;info.textContent='Cargando edificaciones…';
+     const s=document.createElement('script');s.src='urbana/expuestas.js?v=1';
+     s.onload=()=>{pending=false;show()};
+     s.onerror=()=>{pending=false;input.checked=false;info.textContent='No se cargaron las huellas. Marca de nuevo para reintentar.'};
+     document.head.appendChild(s);return;
+   }
+   if(!layer){
+     layer=L.geoJSON(window.expuestasRio,{
+       pane:'exposicionMS',renderer,bubblingMouseEvents:false,smoothFactor:.2,
+       style:f=>({color:'#321e34',weight:1,fillColor:f.properties.total?total:partial,fillOpacity:.92}),
+       onEachFeature:(f,l)=>l.bindPopup('<b>Exposición potencial '+(f.properties.total?'total':'parcial')+'</b><br>Zona cantonal Z'+f.properties.z+'<br>Huella estimada · Microsoft<br>Modelo de 30 m · Sin daño confirmado',{maxWidth:220})
+     });
+   }
+   if(!map.hasLayer(layer)){
+     layer.addTo(map);map.attributionControl.addAttribution(credit);
+     if(map.getZoom()<14||!map.getBounds().intersects(layer.getBounds()))map.fitBounds(layer.getBounds(),{padding:[24,24],maxZoom:16,animate:false});
+   }
+   info.innerHTML='<b>1.314 huellas urbanas · 5,31 % de 24.764</b>'+
+    '<div class="modelLegend"><span><i style="background:'+total+'"></i>221 completas</span><span><i style="background:'+partial+'"></i>1.093 parciales</span></div>'+
+    '<small>Exposición potencial según las 38 zonas cantonales (celdas de 30 m). Cobertura parcial de Microsoft. Sin daños confirmados.</small>'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><button type="button" id="msFit">Ver conjunto</button><a download href="urbana/exposicion_urbana.csv">CSV por zona</a></div>';
+   $('#msFit').onclick=()=>map.fitBounds(layer.getBounds(),{padding:[24,24],animate:false});
+ }
+ input.onchange=()=>{
+   if(input.checked&&old.checked)old.click();
+   show();
+ };
+ old.addEventListener('change',()=>{if(old.checked){input.checked=false;hide()}});
+ $('#restore').addEventListener('click',()=>{input.checked=false;hide()});
+ const prior=window.fondoRio.modo;
+ window.fondoRio.modo=m=>{prior(m);if(m!=='continuo'){input.checked=false;hide()}};
+})();
