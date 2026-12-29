@@ -1,7 +1,7 @@
 'use strict';
 window.fondoRio=(()=>{
- const streets=Object.values(map._layers).find(l=>l instanceof L.TileLayer);
- const credit='EOxCloudless <a href="https://cloudless.eox.at">https://cloudless.eox.at</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>';
+
+ const credit='<a href="https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_17MQU_20261116_0_L2A">Sentinel-2 · 16/11/2026 · 10 m</a> · Contains modified Copernicus Sentinel data 2026';
  const ResilientTiles=L.TileLayer.extend({
    createTile(coords,done){
      let tried=false;
@@ -15,12 +15,12 @@ window.fondoRio=(()=>{
      })
    }
  });
- const sat=new ResilientTiles('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg',{
-   maxNativeZoom:14,maxZoom:18,attribution:credit,updateWhenIdle:true
+ const sat=new ResilientTiles('sentinel20261116/{z}/{x}/{y}.webp',{
+   bounds:[[-1.9532505241580858, -78.89815023310011], [-1.4650435347587494, -78.3962971212423]],noWrap:true,minNativeZoom:9,maxNativeZoom:14,maxZoom:18,zIndex:2,attribution:credit,updateWhenIdle:true
  });
  const ctl=L.control({position:'topright'});
  const box=L.DomUtil.create('div','fondoRio');
- box.innerHTML='<div role="group" aria-label="Fondo del mapa"><button type="button" data-fondo="calles">Calles</button><button type="button" data-fondo="sat" title="Mosaico Sentinel-2 de 2025, sin actualización en vivo">Satélite · 2025</button></div><span role="status" hidden></span>';
+ box.innerHTML='<div role="group" aria-label="Fondo del mapa"><button type="button" data-fondo="calles">Calles</button><button type="button" data-fondo="sat" title="Sentinel-2 del 16 de noviembre de 2026 · 10 m por píxel. Fuera del recorte se muestran calles.">Satélite · 2026</button></div><span role="status" hidden></span>';
  ctl.onAdd=()=>box;ctl.addTo(map);
  L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);
  let timer,manual=null,errors=0,alphaManual=false;
@@ -30,8 +30,8 @@ window.fondoRio=(()=>{
    const current=map.hasLayer(sat);
    if(current!==useSat){
      errors=0;
-     if(useSat){map.removeLayer(streets);sat.addTo(map)}
-     else{map.removeLayer(sat);streets.addTo(map)}
+     if(useSat){sat.addTo(map)}
+     else{map.removeLayer(sat)}
    }
    map.getContainer().classList.toggle('satellite',useSat);
    for(const b of box.querySelectorAll('button'))b.setAttribute('aria-pressed',String((b.dataset.fondo==='sat')===useSat));
