@@ -1,0 +1,61 @@
+name: Riobamba · Observación y validación GOES
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/seguimiento.yml'
+      - '.github/riobamba/**'
+      - 'impacto/trayectorias.js'
+      - 'impacto/goes13.js'
+      - 'impacto/conveccion.js'
+permissions:
+  contents: write
+concurrency:
+  group: archivo-riobamba-goes
+  cancel-in-progress: false
+jobs:
+  seguimiento:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/riobamba
+            impacto/goes13.js
+            impacto/conveccion.js
+            impacto/trayectorias.js
+            impacto/territorio.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          ref: monitoreo-goes
+          path: archivo
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comprobar reglas y lector
+        run: |
+          node --test .github/riobamba/test.cjs
+          curl -fsS --retry 3 --max-time 20 https://cdn.jsdelivr.net/npm/jsfive@0.4.0/dist/browser/hdf5.js -o "$RUNNER_TEMP/hdf5.js"
+      - name: Guardar antes de verificar
+        run: |
+          export HDF5_JS="$RUNNER_TEMP/hdf5.js"
+          git -C archivo config user.name "github-actions[bot]"
+          git -C archivo config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for mode in emit verify; do
+            node .github/riobamba/run.cjs "$mode"
+            git -C archivo add -A
+            if ! git -C archivo diff --cached --quiet; then
+              git -C archivo commit -m "GOES $mode $(date -u +%FT%TZ)"
+              git -C archivo push origin HEAD:monitoreo-goes
+            fi
+          done
+          node -e "const s=require('./archivo/estado.json');if(!s.end||Date.now()-s.end>3600000)throw Error('Sin barrido reciente de GOES')"
+

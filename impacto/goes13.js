@@ -156,3 +156,5 @@ const goes13=(()=>{
  }
  return {pixel,mesh,decode,render,temp,stops}
 })();
+
+if(typeof module!=='undefined')module.exports=goes13;

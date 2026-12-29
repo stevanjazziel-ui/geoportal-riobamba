@@ -196,10 +196,39 @@ function filtroHorario({node,clock,hour,list,scan,lightning,library}){
  panel.id='satLocal';panel.hidden=true;node.before(panel);
  panel.innerHTML='<div class="convTitle">Lluvia por estación · Experimental</div><div id="franja"></div><div id="senales" aria-live="polite"></div><small>Puede llover sin señal. Consulta los avisos del INAMHI.</small><details><summary>Resultados y límites del filtro</summary><p>Del 14 al 29 de diciembre de 2026 se compararon 474 registros horarios de Politécnica y Tunshi. De 116 señales, 16 coincidieron con lluvia y 100 fueron falsas (13,79 % de precisión). Se detectaron 16 de 21 horas lluviosas (76,19 %).</p><p>El ajuste redujo las falsas de 114 a 100 en los días usados para diseñarlo. En los días posteriores quedaron 26 con ambos filtros. Falta probarlo con más lluvias.</p><p>GOES-19 y GLM se combinan con pronósticos previos de Open-Meteo a 24 y 48 h. Se exige apoyo de dos modelos con al menos 0,1 mm, un valor de 0,5 mm o más y humedad prevista ≥ 80 % o rayos. Se usan nubes en 15 km con referencia regional de 50 km o destellos regionales. Las estaciones pueden compartir celdas de pronóstico.</p></details>';
  const label=panel.querySelector('#franja'),result=panel.querySelector('#senales');
+ let done=0,running=false,retryAt=0;
+ const {forecasts,classify,local,sites}=reglasLluvia;
+ async function update(signal){
+  const now=Date.now(),start=hour(now+900000),end=start+3600000;
+  if(signal.aborted||running||done===start||now<retryAt)return;
+  running=true;panel.hidden=false;label.textContent=clock(start)+' – '+local(end).slice(-5)+' · Ecuador';
+  result.textContent='Consultando datos…';
+  try{
+   const lib=await library(),slot=start-1800000;
+   async function frame(k,t){
+    const item=(await list(k,hour(t),signal)).find(x=>x.t===t&&x.created<start);
+    if(!item)throw Error('Barrido pendiente');
+    return scan(k,item,signal,lib)
+   }
+   const [a,b,z,g,[prec,hum]]=await Promise.all([frame('HT',slot),frame('HT',slot-2400000),frame('TEMP',slot),lightning(slot+580000,signal,lib,start),forecasts(end,signal)]);
+   if(signal.aborted)return;
+   if(Date.now()>=end)throw Error('Hora vencida');
+   const flags=sites.map((s,j)=>classify(j,a,b,z,g,prec[j],hum[j][0]));
+   result.innerHTML=flags.map((flag,j)=>'<div class="localRow"><span>'+sites[j][0]+'</span><b>'+(flag===null?'Sin datos':flag?'Lluvia posible':'Sin señal')+'</b></div>').join('');
+   if(flags.every(x=>x!==null))done=start;else retryAt=Date.now()+90000
+  }catch(e){
+   if(!signal.aborted){result.textContent='Sin datos completos · Se reintentará';retryAt=Date.now()+90000}
+  }finally{if(!signal.aborted)running=false}
+ }
+ return {update,reset(){running=false;done=0;retryAt=0;panel.hidden=true;result.replaceChildren()}}
+}
+
+const reglasLluvia=(()=>{
+ const local=t=>new Date(t-18000000).toISOString().slice(0,16);
  const sites=[['Politécnica',-1.650833,-78.685214],['Tunshi',-1.751070,-78.62843]];
  const models=['gfs_seamless','ecmwf_ifs025','icon_seamless','gem_seamless','ukmo_seamless','meteofrance_seamless'];
- let done=0,running=false,retryAt=0;
- const local=t=>new Date(t-18000000).toISOString().slice(0,16);
+
+
  async function forecasts(end,signal){
   const date=local(end).slice(0,10);
   async function get(fields,ms){
@@ -230,27 +259,6 @@ function filtroHorario({node,clock,hour,list,scan,lightning,library}){
   const flash=g.points.length>0;
   return (clouds||flash)&&rain.some(v=>v.filter(x=>x>=.1).length>=2)&&Math.max(...rain.flat())>=.5&&(flash||Math.max(...rh)>=80)
  }
- async function update(signal){
-  const now=Date.now(),start=hour(now+900000),end=start+3600000;
-  if(signal.aborted||running||done===start||now<retryAt)return;
-  running=true;panel.hidden=false;label.textContent=clock(start)+' – '+local(end).slice(-5)+' · Ecuador';
-  result.textContent='Consultando datos…';
-  try{
-   const lib=await library(),slot=start-1800000;
-   async function frame(k,t){
-    const item=(await list(k,hour(t),signal)).find(x=>x.t===t&&x.created<start);
-    if(!item)throw Error('Barrido pendiente');
-    return scan(k,item,signal,lib)
-   }
-   const [a,b,z,g,[prec,hum]]=await Promise.all([frame('HT',slot),frame('HT',slot-2400000),frame('TEMP',slot),lightning(slot+580000,signal,lib,start),forecasts(end,signal)]);
-   if(signal.aborted)return;
-   if(Date.now()>=end)throw Error('Hora vencida');
-   const flags=sites.map((s,j)=>classify(j,a,b,z,g,prec[j],hum[j][0]));
-   result.innerHTML=flags.map((flag,j)=>'<div class="localRow"><span>'+sites[j][0]+'</span><b>'+(flag===null?'Sin datos':flag?'Lluvia posible':'Sin señal')+'</b></div>').join('');
-   if(flags.every(x=>x!==null))done=start;else retryAt=Date.now()+90000
-  }catch(e){
-   if(!signal.aborted){result.textContent='Sin datos completos · Se reintentará';retryAt=Date.now()+90000}
-  }finally{if(!signal.aborted)running=false}
- }
- return {update,reset(){running=false;done=0;retryAt=0;panel.hidden=true;result.replaceChildren()}}
-}
+ return {forecasts,classify,local,sites}
+})();
+if(typeof module!=='undefined')module.exports={...reglasLluvia,nubeRead};
