@@ -15,7 +15,7 @@ function crearMonitor(){
  <p><a id="satSource" target="_blank" rel="noopener">Fuente y datos</a></p>`;
  $('aside').prepend(panel);
  const specs={
- ir:['GOES Este · Infrarrojo 13','Acerca y arrastra el mapa. Reproducir descarga hasta dos horas de imágenes. La hora del fotograma corresponde al inicio del barrido. Las zonas más frías pueden indicar nubes altas. La imagen también registra la superficie. Sigue los cambios entre fotogramas.','GOES-East_ABI_Band13_Clean_Infrared','Clean_Longwave_Infrared_Window_Band',10],
+ ir:['GOES Este · Infrarrojo 13','Acerca y arrastra el mapa. La animación carga automáticamente hasta dos horas de imágenes. La hora del fotograma corresponde al inicio del barrido. Las zonas más frías pueden indicar nubes altas. La imagen también registra la superficie. Sigue los cambios entre fotogramas.','GOES-East_ABI_Band13_Clean_Infrared','Clean_Longwave_Infrared_Window_Band',10],
  rain:['NASA IMERG · Lluvia estimada','Intensidad media en intervalos de 30 minutos. Sin color puede indicar ausencia de lluvia detectable o falta de datos.','IMERG_Precipitation_Rate_30min','GPM_Precipitation_Rate',30],
  conv:['GOES-19 · Experimental','Señal regional de convección. No confirma lluvia en superficie, no estima milímetros ni sustituye avisos. Puede llover sin indicios.'],
  glm:['GOES-19 · Destellos GLM','Cada punto indica un destello detectado en un radio de 80 km de Riobamba. Incluye actividad dentro de las nubes. No confirma impactos en tierra.'],
@@ -99,7 +99,7 @@ function crearMonitor(){
  }
 
  function stop(){
-   conv.reset();directMesh=null;historyBusy=historyWanted=false;directScale.hidden=true;$('#satScale').hidden=false;
+   conv.reset();directMesh=null;historyBusy=historyWanted=false;$('#satScale').hidden=false;
    if(directCredit){map.attributionControl.removeAttribution(noaaCredit).addAttribution(credit);directCredit=false}
    run++;busy=false;lastRepair=0;controller?.abort();clearTimeout(refresh);pause();group.clearLayers();frames=[];
    for(const url of blobs.splice(0))URL.revokeObjectURL(url)
@@ -111,26 +111,22 @@ function crearMonitor(){
  const time=t=>new Date(t).toISOString().slice(0,19)+'Z';
  const age=t=>{const m=Math.max(0,Math.floor((Date.now()-t)/60000));return (m>=60?Math.floor(m/60)+' h ':'')+m%60+' min'};
  const conv=monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,badge,status});
+ let userPaused=false;
  let directMesh=null,historyWanted=false,historyBusy=false,directCredit=false;
  const noaaCredit='<a href="https://registry.opendata.aws/noaa-goes/">NOAA GOES-19 · ABI</a>';
- const directScale=document.createElement('div');
- directScale.hidden=true;
- $('#satScale').after(directScale);
  function source(direct){
    if(direct!==directCredit){
      map.attributionControl.removeAttribution(directCredit?noaaCredit:credit).addAttribution(direct?noaaCredit:credit);
      directCredit=direct
    }
-   directScale.hidden=!direct;$('#satScale').hidden=direct;
+   $('#satScale').hidden=false;
+   $('#satScale').src=nasa+'legends/'+specs.ir[3]+'_H.svg';
    if(direct){
-     const gradient=goes13.stops.map(([t,r,g,b])=>'rgb('+[r,g,b]+') '+(t+90)*.8+'%').join(',');
-     directScale.innerHTML='<small>Temperatura de brillo · °C</small><div style="height:12px;border-radius:3px;background:linear-gradient(to right,'+gradient+')"></div><div style="display:flex;justify-content:space-between;font-size:12px"><span>−90</span><span>−60</span><span>−30</span><span>0</span><span>35</span></div>';
      $('#satProduct').textContent='NOAA GOES-19 · Infrarrojo 13';
      $('#satSource').href='https://registry.opendata.aws/noaa-goes/'
    }else if(kind==='ir'){
      $('#satProduct').textContent='NASA GIBS · Respaldo infrarrojo';
      $('#satSource').href='https://worldview.earthdata.nasa.gov/';
-     $('#satScale').src=nasa+'legends/'+specs.ir[3]+'_H.svg'
    }
  }
  async function catalog(hour,signal){
@@ -169,16 +165,17 @@ function crearMonitor(){
    for(const x of frames)if(!keep.includes(x))for(const url of x.urls){
      URL.revokeObjectURL(url);blobs.splice(blobs.indexOf(url),1)
    }
-   group.clearLayers();frames=[...keep,f];index=frames.length-1;
-   range.max=index;range.disabled=!index;play.disabled=historyBusy;$('#satFilm').hidden=false;
-   if(!index)pause();
+   const held=userPaused?frames[index]:null;
+   group.clearLayers();frames=[...keep,f];index=keep.includes(held)?keep.indexOf(held):frames.length-1;
+   range.max=frames.length-1;range.disabled=frames.length<2;play.disabled=historyBusy&&frames.length<2;$('#satFilm').hidden=false;
+   if(frames.length<2)pause();
    source(true);show(index);report()
  }
  async function history(id,signal,lib){
    if(historyBusy||!frames.at(-1)?.direct)return;
    historyBusy=true;historyWanted=true;
    const last=frames.at(-1).t,base=Math.floor(last/3600000)*3600000;
-   const button=play;button.disabled=true;button.textContent='Cargando…';
+   const button=play;if(frames.length<2){button.disabled=true;button.textContent='Cargando…'}
    try{
      const files=(await Promise.all([0,1,2].map(h=>catalog(base-h*3600000,signal)))).flat()
        .filter(f=>f.t<last&&f.t>=last-7200000&&!frames.some(x=>x.t===f.t));
@@ -191,7 +188,7 @@ function crearMonitor(){
            if(frames.at(-1)?.direct&&f.t>frames.at(-1).t-13*600000&&!frames.some(x=>x.t===f.t)){
              const current=frames[index];frames.push(f);frames.sort((a,b)=>a.t-b.t);
              index=frames.indexOf(current);range.max=frames.length-1;range.value=index;range.disabled=false;
-             show(index);report()
+             button.disabled=false;show(index);autoPlay();report()
            }else{URL.revokeObjectURL(f.urls[0]);blobs.splice(blobs.indexOf(f.urls[0]),1)}
          }catch{}
        }
@@ -199,8 +196,8 @@ function crearMonitor(){
      await Promise.all([worker(),worker()])
    }catch{}finally{
      if(id===run){
-       historyBusy=false;button.disabled=false;pause();report();
-       if(frames.length>1)toggle();else report(' · Secuencia no disponible')
+       historyBusy=false;
+       if(frames.at(-1)?.direct){button.disabled=false;autoPlay();report(frames.length<2?' · Secuencia no disponible':'')}
      }
    }
  }
@@ -215,12 +212,14 @@ function crearMonitor(){
      ]);
      const item=files[0]||(await catalog(h-3600000,limit))[0];
      if(!item||now-item.end>2100000)throw Error('Toma atrasada');
-     if(latest?.direct&&item.t<=latest.t){report();return}
+     if(latest?.direct&&item.t<=latest.t){if(frames.length<2&&!userPaused)history(id,signal,lib);report();return}
      if(latest&&!latest.direct&&item.t<latest.t)throw Error('NASA más reciente');
      const f=await infrared(item,limit,lib);
      if(id!==run)return;
      if(!latest?.direct)pause();
-     useDirect(f);return
+     useDirect(f);
+     if(frames.length<2&&!userPaused)history(id,signal,lib);else autoPlay();
+     return
    }catch(e){
      if(signal.aborted||id!==run)return;
      console.warn('NOAA canal 13',e.message);
@@ -249,7 +248,18 @@ function crearMonitor(){
    if(frames.length<2)return;
    play.textContent='Pausar';timer=setInterval(()=>{if(!document.hidden)show((index+1)%frames.length)},1300)
  }
- play.onclick=async()=>{if(frames.at(-1)?.direct&&!timer&&(!historyWanted||frames.length<2)){const id=run,signal=controller.signal,lib=await library();if(id===run)history(id,signal,lib)}else toggle()};range.oninput=()=>{pause();show(+range.value)};
+ function autoPlay(){
+   if(kind!=='ir'||timer||frames.length<2)return;
+   if(userPaused)pause();else toggle()
+ }
+ play.onclick=async()=>{
+   userPaused=!!timer;
+   if(frames.at(-1)?.direct&&!timer&&frames.length<2){
+     const id=run,signal=controller.signal,lib=await library();
+     if(id===run)history(id,signal,lib)
+   }else toggle()
+ };
+ range.oninput=()=>{userPaused=true;pause();show(+range.value)};
  $('#satOpacity').oninput=()=>frames[index]?.layers.forEach(l=>l.setOpacity(+$('#satOpacity').value/100));
  const pollMs=30000;
  let busy=false,lastRepair=0;
@@ -309,8 +319,9 @@ function crearMonitor(){
      for(const f of frames)if(!keep.includes(f))for(const url of f.urls){
        URL.revokeObjectURL(url);blobs.splice(blobs.indexOf(url),1)
      }
-     group.clearLayers();frames=[...keep,last];index=frames.length-1;
-     range.max=index;range.disabled=play.disabled=!index;$('#satFilm').hidden=false;
+     const held=kind==='ir'&&userPaused?frames[index]:null;
+     group.clearLayers();frames=[...keep,last];index=keep.includes(held)?keep.indexOf(held):frames.length-1;
+     range.max=frames.length-1;range.disabled=play.disabled=frames.length<2;$('#satFilm').hidden=false;
      show(index);report();
    }else if(!repair){report(' · Esperando toma completa');return}
    const end=frames.at(-1).t;
@@ -332,7 +343,7 @@ function crearMonitor(){
      range.disabled=play.disabled=frames.length<2;show(index)
    }
    report();
-   if(!old&&!timer&&!matchMedia('(prefers-reduced-motion: reduce)').matches)toggle()
+   if(kind==='ir')autoPlay();else if(!old&&!timer&&!matchMedia('(prefers-reduced-motion: reduce)').matches)toggle()
  }
  async function checkImages(manual=false){
    if(busy||!active||!specs[kind][2])return;
@@ -421,7 +432,7 @@ function crearMonitor(){
    catch(e){if(id===run){status.textContent='Datos no disponibles. Vuelve a intentar.';badge.textContent='Sin datos';console.warn(e)}}
    if(id===run)refresh=setTimeout(()=>{if(active&&!document.hidden)load()},600000)
  }
- panel.querySelectorAll('[data-sat]').forEach(b=>b.onclick=()=>{kind=b.dataset.sat;load()});
+ panel.querySelectorAll('[data-sat]').forEach(b=>b.onclick=()=>{userPaused=false;kind=b.dataset.sat;load()});
  const retry=()=>{if(active&&!document.hidden){if(kind==='conv')conv.refresh();else if(specs[kind][2])checkImages(true);else load()}};
  $('#satUpdate').onclick=retry;
  window.addEventListener('online',retry);
@@ -429,7 +440,7 @@ function crearMonitor(){
  return on=>{
    if(on===active)return;
    active=on;document.body.classList.toggle('satOpen',on);
-   if(on){group.addTo(map);map.attributionControl.addAttribution(credit);$('aside').scrollTop=0;load()}
+   if(on){userPaused=false;group.addTo(map);map.attributionControl.addAttribution(credit);$('aside').scrollTop=0;load()}
    else{unlockClouds();stop();group.remove();map.attributionControl.removeAttribution(credit)}
  }
 }
