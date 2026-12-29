@@ -38,3 +38,15 @@
 #satLocal summary{cursor:pointer;color:#075764;font-weight:600;margin-top:8px}
 #satLocal .localRow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:7px 0;border-bottom:1px solid #c9e1e0}
 #senales{margin:6px 0}
+
+#monitor [data-sat=wind]{grid-column:auto}
+#track{font-size:14px;line-height:1.4;margin:12px 0}
+#track select{width:100%;font-size:14px;color:#133d56;background:white;padding:8px 5px;margin:5px 0}
+#track .convRow{gap:8px;flex-wrap:wrap}
+.trackTimes{margin:14px 0;display:flex;gap:4px}
+#track .trackTimes button{flex:1;padding:9px 3px}
+#track summary{cursor:pointer;font-weight:bold;color:#086271;margin-top:14px}
+.trackId.leaflet-tooltip{background:transparent;border:none;box-shadow:none;color:white;font-size:13px;font-weight:bold}
+
+.trNote{font-weight:600;color:#704214;background:#fff4d8;border-left:3px solid #edaa32;padding:8px 10px;margin-bottom:10px}
+#track .toDash{display:block;color:#075764;font-weight:bold;margin:8px 0 14px}#track select{max-width:100%}

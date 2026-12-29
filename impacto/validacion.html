@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verificación de trayectorias y lluvia · Riobamba</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf4f6;color:#143555;font:16px/1.5 system-ui}main,nav{width:min(950px,94%);margin:auto}header,section{background:white}nav{display:flex;align-items:center;justify-content:space-between;padding:16px 0}img{width:32%;max-width:175px}a,strong{color:#006966;font-weight:700}section{padding:clamp(14px,3vw,28px);margin:20px 0;border-radius:16px}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(24px,4vw,35px)}h2{font-size:21px}main{padding:25px 0}small,footer{color:#485f72}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{text-align:right;padding:8px 4px;border-bottom:1px solid #deeaed;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left;width:48%}th{background:#e6f4f3;color:#075d60}#notice{color:#8d4000}footer a{display:inline-block;margin:12px 20px 0 0}@media(max-width:500px){table,nav{font-size:14px}th:first-child,td:first-child{width:42%}}
+</style>
+<header><nav><img src="logo.png" alt="Riobamba"><a href="./#sat/0601/track">← Volver a trayectorias</a></nav></header>
+<main><strong>RIOBAMBA · EXPERIMENTAL</strong><h1>Verificación de trayectorias y lluvia</h1>
+<p id="notice" role="status">Consultando el último registro…</p><div id="results" hidden>
+<p id="period"></p><small id="latest"></small>
+<section><h2>¿Se mantuvo el frío en la posición prevista?</h2>
+<p>Se comprueba si el promedio del recuadro de 10 × 10 km llegó a −40 °C o menos. La comparación usa la posición original sin desplazamiento.</p>
+<div id="cloud"></div><small>Los plazos se cuentan desde el inicio del barrido GOES-19. Solo se evalúan proyecciones emitidas antes del instante objetivo con imagen coincidente. Una nube puede aparecer varias veces. El frío no confirma lluvia ni identifica por sí solo la misma nube.</small></section>
+<section><h2>Lluvia por estación y hora</h2><p>Se compara el filtro actual y el de prueba con las estaciones M1036 y M5199 del INAMHI. Se cuenta lluvia desde 0,1 mm por hora. Las horas sin medición se excluyen.</p>
+<div id="rain"></div><p id="pending"></p><small>La precisión mide cuántos avisos del modelo coincidieron con lluvia. La detección mide cuántas horas lluviosas se anticiparon. Un guion indica que aún no se puede calcular el porcentaje.</small></section>
+</div>
+<footer>Se programan consultas cada 10 minutos y comprobaciones de lluvia por hora. El archivo guarda informes diarios y comparaciones semanales cuando hay datos. Los retrasos pueden dejar intervalos sin registrar. Ningún filtro se activa automáticamente ni se emiten alertas.
+<br><a href="https://github.com/stevanjazziel-ui/geoportal-riobamba/tree/monitoreo-goes">Archivo e informes ↗</a><a href="https://github.com/stevanjazziel-ui/geoportal-riobamba/actions/workflows/seguimiento.yml">Ejecuciones en GitHub ↗</a></footer></main>
+<script>
+const el=id=>document.getElementById(id),pct=n=>Number.isFinite(n)?n.toLocaleString('es-EC',{style:'percent',maximumFractionDigits:1}):'—'
+const stamp=t=>new Date(t).toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'short',timeStyle:'short'})
+function table(id,head,rows){
+ const t=document.createElement('table')
+ for(const [i,row] of [head,...rows].entries()){
+  const tr=t.insertRow()
+  for(const v of row){const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c)}
+ }
+ el(id).replaceChildren(t)
+}
+async function update(){
+ try{
+ const r=await fetch('https://raw.githubusercontent.com/stevanjazziel-ui/geoportal-riobamba/monitoreo-goes/estado.json?v='+Math.floor(Date.now()/60000),{cache:'no-store',signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error()
+ const d=await r.json(),a=[d.clouds[30],d.clouds[60]],b=[d.rain.base,d.rain.candidate]
+ el('period').textContent='Ventana del '+d.from+' al '+d.to+' · '+d.scenes+' barridos registrados'
+ el('latest').textContent='Hora de Ecuador continental · Último barrido '+stamp(d.base)+' · Última revisión '+stamp(d.verified||d.checked)
+ table('cloud',['Trayectorias','30 min','60 min'],[['Evaluadas','valid'],['Frío en destino','cold'],['Frío sin mover','fixed'],['Pendientes','pending']].map(([l,k])=>[l,...a.map(x=>x[k])]).concat([['Coincidencia en destino',...a.map(x=>pct(x.cold/x.valid))],['Sin mover',...a.map(x=>pct(x.fixed/x.valid))]]))
+ table('rain',['Estación-hora','Actual','Prueba'],[['Evaluadas','n'],['Lluvia prevista y observada','hit'],['Falsas alarmas','falseAlarm'],['Lluvia omitida','miss'],['Secas acertadas','dry'],['Precisión','precision'],['Detección','detection']].map(([l,k],i)=>[l,...b.map(x=>i>=5?pct(x[k]):x[k])]))
+ el('pending').textContent='Pendientes de medición · '+d.rain.pending
+ el('notice').textContent=Date.now()-d.end>1800000?'El último barrido tiene más de 30 minutos. Se muestran resultados históricos.':[d.gaugeIssues,d.captureIssues,d.verificationIssues].some(x=>x?.length)?'Hay fuentes pendientes de actualización.':''
+ el('results').hidden=false
+ }catch{el('notice').textContent='No se pudo actualizar. Los datos visibles corresponden a la última consulta disponible.'}
+}
+update();setInterval(update,60000)
+</script></html>

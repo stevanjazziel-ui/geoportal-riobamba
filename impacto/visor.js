@@ -59,6 +59,7 @@ const polygons=L.geoJSON(territorio,{style,onEachFeature(f,l){
 const labels=L.layerGroup()
 function place(){
  labels.clearLayers()
+ if(topic==='sat'&&document.querySelector('#track:not([hidden])')&&map.getZoom()<11)return
  if(map.getContainer().classList.contains('cloudFixed')&&map.getZoom()<10.5){
    L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([-1.650833,-78.685214]).setContent('Riobamba').addTo(labels)
    return
@@ -87,7 +88,7 @@ function render(){
    for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.key==='sat')
    for(const l of Object.values(overlays))l.remove()
    markers.remove();polygons.setStyle(f=>({fillOpacity:.01,color:f.properties===current?'#fb2752':'#0e455a',weight:f.properties===current?3:1.5}))
-   place();location.replace('#sat/'+(current?.cc||'0601'));return
+   place();location.replace('#sat/'+(current?.cc||'0601')+(document.querySelector('[data-sat=track][aria-pressed=true]')?'/track':document.querySelector('[data-sat=conv][aria-pressed=true]')?'/conv':''));return
  }
  for(const r of rows){
   const days=day<0?r.days:[r.days[day]]
