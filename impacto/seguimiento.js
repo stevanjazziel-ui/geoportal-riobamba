@@ -2,9 +2,19 @@
 function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,library,noaa}){
  const ui=document.createElement('section');ui.id='track';ui.hidden=true;
  panel.querySelector('.satCard').after(ui);
- ui.innerHTML='<div class="trNote">Experimental · No es una alerta de lluvia</div><a class="toDash" href="validacion.html">Ver resultados de validación ↗</a><label>Observación<select id="trackDate"><option value="-2">Automático · Nube y NOAA</option><option value="-1">Consulta directa · NOAA</option><option value="0">Archivo · 27 dic 2026 · 14:00</option><option value="1">Archivo · 27 dic 2026 · 15:40</option><option value="2">Archivo · 28 dic 2026 · 16:20</option></select></label><div id="trackBody"></div><details><summary>Cómo interpretar las proyecciones</summary><p>Seguimiento experimental de zonas frías de al menos 10 × 10 km en promedio a −40 °C o menos. Se comparan tres barridos separados 20 minutos. Una trayectoria requiere dos desplazamientos compatibles.</p><p>La línea continua muestra 40 minutos previos. La discontinua prolonga el movimiento a velocidad constante desde el inicio del barrido. El círculo representa sensibilidad a cambios de velocidad, sin probabilidad asignada. Los cruces se calculan sobre la línea central.</p><p>En cinco días de diciembre de 2026, 54 de 71 posiciones a 30 min y 28 de 71 a 60 min conservaron nubosidad fría. Puede tratarse de otra nube. No se ha verificado lluvia ni granizo con esta prueba.</p></details>';
+ ui.innerHTML='<div class="trNote">Experimental · No es una alerta de lluvia</div><a class="toDash" href="validacion.html">Ver resultados de validación ↗</a><label>Observación<select id="trackDate"><option value="-2">Automático · Nube y NOAA</option><option value="-1">Consulta directa · NOAA</option><option value="3">Pacífico · 29 dic 2026 · 17:20</option><option value="0">Archivo · 27 dic 2026 · 14:00</option><option value="1">Archivo · 27 dic 2026 · 15:40</option><option value="2">Archivo · 28 dic 2026 · 16:20</option></select></label><div id="trackBody"></div><details><summary>Cómo interpretar las proyecciones</summary><p>Seguimiento experimental de zonas frías de al menos 10 × 10 km en promedio a −40 °C o menos. Se comparan tres barridos separados 20 minutos. Una trayectoria requiere dos desplazamientos compatibles.</p><p>La línea continua muestra 40 minutos previos. La discontinua prolonga el movimiento a velocidad constante desde el inicio del barrido. El círculo representa sensibilidad a cambios de velocidad, sin probabilidad asignada. Los cruces se calculan sobre la línea central.</p><p>En cinco días de diciembre de 2026, 54 de 71 posiciones a 30 min y 28 de 71 a 60 min conservaron nubosidad fría. Puede tratarse de otra nube. No se ha verificado lluvia ni granizo con esta prueba.</p></details>';
  const select=ui.querySelector('select'),body=ui.querySelector('#trackBody');
  let active=false,token=0,ctl,timer,frame,cores=[],chosen=0,horizon=30;
+ let ocean=null;
+ const query=new URL(location.href);
+ if(query.searchParams.get('caso')==='pacifico29')select.value='3';
+ function leaveOcean(){
+   if(ocean){ocean();ocean=null}
+   ui.querySelector(':scope > details').hidden=false;
+   document.querySelector('#satUpdate').hidden=false;
+   const url=new URL(location.href);
+   if(url.searchParams.has('caso')){url.searchParams.delete('caso');history.replaceState(null,'',url)}
+ }
  const cache=new Map(),step=600000;
  const fmt=x=>x.toFixed(1).replace('.',','),signed=x=>(x>0?'+':'')+fmt(x);
  const {crosses}=parroquiasRuta;
@@ -75,6 +85,18 @@ function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,libra
    const id=++token,signal=AbortSignal.any([ctl.signal,AbortSignal.timeout(30000)]);
    const checked=document.querySelector('#satChecked');
    try{
+     if(select.value==='3'){
+       if(ocean)return;
+       const r=await fetch('pacifico.json?v=1',{signal});
+       if(!r.ok)throw Error('Archivo no disponible');
+       const data=await r.json();
+       if(id!==token)return;
+       ocean=mostrarPacifico({map,group,body,badge,status,data});
+       ui.querySelector(':scope > details').hidden=true;
+       document.querySelector('#satUpdate').hidden=true;
+       const url=new URL(location.href);url.searchParams.set('caso','pacifico29');history.replaceState(null,'',url);
+       return
+     }
      if(+select.value>=0){
        if(!window.casos)await new Promise((resolve,reject)=>{
          const tag=document.createElement('script');tag.src='casos.js';tag.onload=resolve;tag.onerror=reject;document.head.append(tag)
@@ -127,13 +149,77 @@ function seguimiento({map,group,panel,badge,status,clock,age,catalog,stamp,libra
      display({t:last.t,end:last.end,scans,ht:heights})
    }catch(e){
      if(id!==token)return;
+     if(select.value==='3'){status.textContent='No se pudo cargar el caso del Pacífico. Pulsa Actualizar.';console.warn(e);return}
      if(!frame||Date.now()-frame.end>1800000){group.clearLayers();frame=null;body.textContent='Prueba Consulta directa · NOAA o selecciona un ejemplo histórico.';badge.textContent='Sin trayectoria reciente';document.querySelector('#satTime').textContent=''}
      status.textContent='Consulta incompleta · Reintentando';console.warn(e.message)
    }finally{
      if(id===token&&+select.value<0){const cloud=select.value==='-2';checked.textContent='Consulta '+clock(Date.now())+(cloud?' · Revisión cada minuto':' · Cada 30 s');timer=setTimeout(refresh,cloud?60000:30000)}
    }
  }
- select.onchange=()=>{frame=null;group.clearLayers();body.replaceChildren();status.textContent='Consultando…';document.querySelector('#satTime').textContent='';badge.textContent='Trayectorias';refresh()};
- return {start(){active=true;ui.hidden=false;place();map.fitBounds(L.latLng(-1.65,-78.685).toBounds(148000),{animate:false});refresh()},reset(){active=false;token++;ctl?.abort();clearTimeout(timer);frame=null;ui.hidden=true;body.replaceChildren()},refresh}
+ select.onchange=()=>{if(ocean||select.value!=='3'){leaveOcean();map.fitBounds(L.latLng(-1.65,-78.685).toBounds(148000),{animate:false})}frame=null;document.querySelector('#satChecked').textContent='';group.clearLayers();body.replaceChildren();status.textContent='Consultando…';document.querySelector('#satTime').textContent='';badge.textContent='Trayectorias';refresh()};
+ return {start(){active=true;ui.hidden=false;place();map.fitBounds(L.latLng(-1.65,-78.685).toBounds(148000),{animate:false});refresh()},reset(){if(active&&select.value==='3'){leaveOcean();select.value='-2'}active=false;token++;ctl?.abort();clearTimeout(timer);frame=null;ui.hidden=true;body.replaceChildren()},refresh}
 }
 
+// Caso cerrado. Desplazamiento del patrón de brillo en una ventana de 29 × 29 celdas.
+function mostrarPacifico({map,group,body,badge,status,data}){
+ const ll=(x,y)=>L.latLng(4-y/55,-88+x/55);
+ const path=[[-3.69,1.48],[-3.24,.47],[-2.25,.33],[-1.48,.34],[-.79,.27],[0,0],[1.30,-.43]].map(([x,y])=>ll(221+x,323+y));
+ const start=path[0],last=path[6],tip=ll(222.3+4.99/2,322.57-1.91/2),city=L.latLng(-1.650833,-78.685214);
+ const canvas=document.createElement('canvas');canvas.width=data.w;canvas.height=data.h;
+ const ctx=canvas.getContext('2d'),pix=ctx.createImageData(data.w,data.h),values=atob(data.ir);
+ for(let i=0;i<values.length;i++){
+   const v=-values.charCodeAt(i)/2;
+   if(v<0)pix.data.set([...goes13.stops.find(s=>v<=s[0]).slice(1),v<=-40?235:145],4*i)
+ }
+ ctx.putImageData(pix,0,0);
+ group.clearLayers();
+ const ir=L.imageOverlay(canvas.toDataURL(),[ll(89.5,214.5),ll(349.5,429.5)],{pane:'satWeather',className:'pacIR',attribution:'NOAA GOES-19 · 29 dic 2026'}).addTo(group);
+ const ink=L.layerGroup().addTo(group);
+ const time=document.querySelector('#satTime'),checked=document.querySelector('#satChecked');
+ time.textContent='Pacífico · 29 dic 2026 · 16:30–17:30';
+ checked.textContent='Fondo infrarrojo de las 17:20 · UTC−5';
+ status.textContent='Archivo experimental · Sin actualización en vivo';
+ badge.textContent='Pacífico · 29 dic 2026 · Archivo';
+ body.innerHTML='<div class="pacHead"><b>Este con componente norte</b><span>≈ 11 km en una hora</span></div>'+
+ '<div class="trackTimes pacViews"><button>Recorrido</button><button>Tormenta</button><button>Riobamba</button></div>'+
+ '<p class="pacKey"><i></i>Recorrido observado · 16:30–17:30<br><i></i>Proyección a las 18:00 · 5 km aprox.</p>'+
+ '<p>El patrón frío central se desplazó hacia el este y ligeramente al norte. A las 17:30 estaba a unos '+(Math.round(last.distanceTo(city)/10000)*10)+' km de Riobamba. No se estima una llegada a la ciudad.</p>'+
+ '<details><summary>Cómo se trazó</summary><p>Se comparó la textura infrarroja en siete barridos del canal 13 de GOES-19 separados por 10 minutos. La identificación de la captura de las 17:20 es aproximada. La flecha prolonga el movimiento medio durante 30 minutos. Otras partes de la nube pueden moverse de forma distinta.</p><p>En las vistas amplias, la flecha solo indica rumbo. El detalle muestra la distancia a escala. Al acercar se amplían los píxeles originales de unos 2 km.</p></details>';
+ const btns=body.querySelectorAll('button');
+ function marker(pos,html,cls,size,anchor){
+  L.marker(pos,{interactive:false,keyboard:false,icon:L.divIcon({className:cls,html,iconSize:size,iconAnchor:anchor})}).addTo(ink)
+ }
+ function tag(pos,text,up=true){
+  marker(pos,text,'pacTag',[84,24],[42,up?41:-13])
+ }
+ function arrow(pos,wide){
+  marker(pos,'<svg width="42" height="28" viewBox="0 0 42 28" style="transform:rotate(-21deg);transform-origin:38px 14px"><path d="'+(wide?'M2 10H19V3L38 14L19 25V18H2Z':'M20 4L38 14L20 24L25 14Z')+'" stroke="#072841" stroke-width="3" stroke-linejoin="round" fill="#ffe468"/></svg>','pacArrow',[42,28],[38,14])
+ }
+ function paint(){
+   ink.clearLayers();
+   const wide=map.latLngToLayerPoint(start).distanceTo(map.latLngToLayerPoint(last))<88;
+   const cityNear=map.getBounds().contains(city);
+   if(cityNear){
+     L.circleMarker(city,{color:'white',weight:3,fillColor:'#072841',fillOpacity:1,radius:6}).addTo(ink);
+     tag(city,'Riobamba',false)
+   }
+   if(wide){
+     L.circleMarker(last,{radius:7,color:'#072841',fillColor:'#46efff',fillOpacity:1}).addTo(ink);
+     arrow(map.layerPointToLatLng(map.latLngToLayerPoint(last).add([39,-15])),true);
+     tag(last,'17:30',false);return
+   }
+   for(const [pts,col,dash]of [[path,'#46efff',null],[[last,tip],'#ffe468','7 7']]){
+    for(const [color,weight]of [['#08273d',9],[col,4]])L.polyline(pts,{color,weight,dashArray:dash,interactive:false}).addTo(ink)
+   }
+   path.forEach((pt,i)=>L.circleMarker(pt,{color:'#08273d',fillColor:i===6?'#fff':'#46efff',radius:i%6===0?7:4,fillOpacity:1,weight:2}).bindTooltip(['16:30','16:40','16:50','17:00','17:10','17:20','17:30'][i]).addTo(ink));
+   tag(start,'16:30',false);tag(last,'17:30');tag(tip,'18:00 est.',false);arrow(tip,false)
+ }
+ function view(i){
+  btns.forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+  map.fitBounds(i===0?[start,tip]:i===1?ir.getBounds():[ll(144,270),city,ll(190,380)],{padding:[i===0?58:46,54],animate:false});
+  paint()
+ }
+ btns.forEach((b,i)=>b.onclick=()=>view(i));
+ map.on('moveend',paint);view(0);
+ return ()=>{map.off('moveend',paint);ink.clearLayers();group.clearLayers()}
+}

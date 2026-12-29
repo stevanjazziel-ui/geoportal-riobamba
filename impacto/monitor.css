@@ -49,4 +49,9 @@
 .trackId.leaflet-tooltip{background:transparent;border:none;box-shadow:none;color:white;font-size:13px;font-weight:bold}
 
 .trNote{font-weight:600;color:#704214;background:#fff4d8;border-left:3px solid #edaa32;padding:8px 10px;margin-bottom:10px}
-#track .toDash{display:block;color:#075764;font-weight:bold;margin:8px 0 14px}#track select{max-width:100%}
+#track .toDash{display:block;color:#075764;font-weight:bold;margin:8px 0 14px}#track select{max-width:100%}.pacTag{background:#072841;color:white;font:bold 13px/24px system-ui;text-align:center;border-radius:6px;box-shadow:0 1px 4px #0005;white-space:nowrap}
+.pacHead{display:grid;margin-top:10px;color:#0b4054}
+.pacKey{font-size:14px;line-height:1.9}
+.pacKey i{display:inline-block;width:25px;border-top:4px solid #008caa;margin:0 8px 3px 0}
+.pacKey i:nth-of-type(2){border-top:4px dashed #a76305}
+#track .pacViews button[aria-pressed=true]{color:white;background:#006b72}
