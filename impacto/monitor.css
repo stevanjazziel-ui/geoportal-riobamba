@@ -1,0 +1,23 @@
+#monitor,.satOpen aside>:not(#monitor){display:none}
+.satOpen #monitor{display:block}
+#monitor [hidden]{display:none!important}
+.satTop,.satModes{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.satTop strong{font-size:19px}
+.satModes{margin:16px 0;flex-wrap:wrap}
+#monitor button{font-weight:600;font-size:13px;padding:9px 7px}
+.satModes button{flex:auto}
+#monitor [aria-pressed=true]{background:#00696c;color:white;border-color:#00696c}
+.satCard{background:#e6f4f4;border-radius:12px;padding:15px;color:#064c58}
+#satTime{font-size:18px;font-weight:700;margin:6px 0}
+#satStatus{font-size:13px}
+#satFilm{padding-top:14px}
+#satFilm label{display:flex;align-items:center;gap:10px;margin:14px 0}
+#satFilm input{flex:1;accent-color:#05777a;min-width:60px}
+#satScale{width:100%;max-width:380px;display:block;margin:auto}
+.satArrow div{color:white;text-align:center;border-radius:50%;background:#005c72;font:bold 22px/26px Arial;box-shadow:0 0 0 1.5px white}
+.satOpen .maplabel{opacity:.85!important}
+.satOpen #monitor small{display:block;line-height:1.55}
+.satOpen #monitor p{line-height:1.5}
+
+#satIntro,.satOpen #period{display:none!important}.satOpen #satIntro{display:block!important}
+@media(max-width:600px){.satOpen .leaflet-control-attribution{max-width:53vw;font-size:9px}.satOpen #legend{max-width:40vw;padding:6px}}

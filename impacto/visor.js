@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s), fmt=x=>Number.isFinite(x)?x.toLocaleString('es-EC',{maximumFractionDigits:2}):'Sin dato'
 const topics={
  sit:['Situación actual','past','Lluvia modelada en las últimas 24 h (mm)','rain','Lluvia prevista (mm)','soil','Humedad superficial (%)'],
+ sat:['Monitoreo satelital','past',''],
  lluvia:['Lluvia','rain','Precipitación prevista (mm)','past','Últimas 24 h modeladas (mm)','peak','Máximo diario del periodo (mm)'],
  suelo:['Suelo','soil','Humedad volumétrica a 0–1 cm (%)','past','Lluvia previa en 24 h (mm)','rain','Lluvia prevista (mm)'],
  inund:['Inundaciones','flood','Amenaza alta y muy alta (km²)','inf','Población de referencia en la zona','rf','Vías provinciales en la zona (km)'],
@@ -53,7 +54,7 @@ function style(f){
 const polygons=L.geoJSON(territorio,{style,onEachFeature(f,l){
  const r=f.properties
  shapes[r.cc]=l;l.on('click',()=>{if(!filter||r.flag)select(r)})
- l.bindTooltip(()=>'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
+ l.bindTooltip(()=>topic==='sat'?r.c:'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
 }}).addTo(map)
 const labels=L.layerGroup()
 function place(){
@@ -74,7 +75,16 @@ for(const [k,[label]] of Object.entries(topics)){
 const date=s=>new Date(s+'T12:00:00').toLocaleDateString('es-EC',{day:'numeric',month:'short'})
 const stamp=new Date(pronostico.checked)
 $('#period').textContent='Riobamba · '+date(pronostico.time[0])+' – '+date(pronostico.time[4])+' · Consulta '+stamp.toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'short',timeStyle:'short'})
+const monitor=crearMonitor()
 function render(){
+ monitor(topic==='sat')
+ if(topic==='sat'){
+   filter=false
+   for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.key==='sat')
+   for(const l of Object.values(overlays))l.remove()
+   markers.remove();polygons.setStyle(f=>({fillOpacity:.01,color:f.properties===current?'#fb2752':'#0e455a',weight:f.properties===current?3:1.5}))
+   place();location.replace('#sat/'+(current?.cc||'0601'));return
+ }
  for(const r of rows){
   const days=day<0?r.days:[r.days[day]]
   r.rain=+sum(days,'mm').toFixed(1);r.peak=Math.max(...days.map(d=>d.mm))
