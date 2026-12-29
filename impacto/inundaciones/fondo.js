@@ -58,3 +58,105 @@ window.fondoRio=(()=>{
  sat.on('load',()=>{clearTimeout(timer);if(errors){unavailable();return}status.hidden=true});
  return {modo(m){show(manual??['continuo','puntos','prioridad'].includes(m),false,true)}};
 })();
+
+// Referencias urbanas independientes de las capas del modelo.
+(()=>{
+ const pane=map.createPane('detalleUrbano');
+ Object.assign(pane.style,{zIndex:370,pointerEvents:'none'});
+ const canvas=L.DomUtil.create('canvas','leaflet-zoom-hide',pane);
+ canvas.setAttribute('aria-hidden','true');
+ const city=L.latLngBounds([[-1.74,-78.73],[-1.59,-78.58]]);
+ const credit='<a href="urbana/fuentes.txt" target="_blank" rel="noopener">Edificios estimados · Microsoft</a>';
+ const files=new Set();
+ window.rioHuellas={};
+ let frame,credited=false;
+ function schedule(){if(!frame)frame=requestAnimationFrame(draw)}
+ function load(key){
+   if(files.has(key))return;
+   files.add(key);
+   const s=document.createElement('script');
+   s.onload=()=>{s.remove();schedule()};
+   s.onerror=()=>{s.remove();files.delete(key)};
+   s.src='urbana/'+key+'.js';
+   document.head.appendChild(s);
+ }
+ function draw(){
+   frame=0;
+   const zoom=map.getZoom(),bounds=map.getPixelBounds(),scale=2**(zoom-18);
+   canvas.hidden=true;
+   const visible=zoom>=15&&map.getContainer().classList.contains('satellite')&&city.intersects(map.getBounds());
+   const buildings=visible&&zoom>=17;
+   if(!buildings&&credited){map.attributionControl.removeAttribution(credit);credited=false}
+   if(!visible)return;
+   if(!window.rioVias){load('vias');return}
+   const {x:w,y:h}=map.getSize(),ratio=Math.min(2,window.devicePixelRatio||1);
+   L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));
+   canvas.width=w*ratio;canvas.height=h*ratio;
+   Object.assign(canvas.style,{width:w+'px',height:h+'px'});
+   const c=canvas.getContext('2d');
+   c.scale(ratio,ratio);c.lineJoin=c.lineCap='round';
+   const X=x=>x*scale-bounds.min.x,Y=y=>y*scale-bounds.min.y;
+   let count=0,roads=0;
+   if(buildings){
+     c.beginPath();
+     for(const key of window.rioCuadros){
+       const [a,b]=key.split('_').map(Number);
+       if(X(a*4096)>w+200||X((a+1)*4096)<-200||Y(b*4096)>h+200||Y((b+1)*4096)<-200)continue;
+       const block=window.rioHuellas[key];
+       if(!block){load(key);continue}
+       for(const p of block){
+         const x=X(p[0]),y=Y(p[1]);
+         if(x< -200||x>w+200||y< -200||y>h+200)continue;
+         c.moveTo(x,y);
+         for(let i=2;i<p.length;i+=2)c.lineTo(X(p[i]),Y(p[i+1]));
+         c.closePath();count++;
+       }
+     }
+     c.strokeStyle='rgba(10,27,42,.70)';c.lineWidth=2;c.stroke();
+     c.strokeStyle='rgba(255,255,255,.88)';c.lineWidth=.9;c.stroke();
+     if(count&&!credited){map.attributionControl.addAttribution(credit);credited=true}
+     if(!count&&credited){map.attributionControl.removeAttribution(credit);credited=false}
+   }
+   const labels=[],paths=[new Path2D(),new Path2D(),new Path2D()];
+   for(const [rank,name,p] of window.rioVias){
+     if(zoom<16&&!rank)continue;
+     let x=X(p[0]),y=Y(p[1]),best=0,label;
+     const path=paths[rank];
+     let seen=false;
+     for(let i=2;i<p.length;i+=2){
+       const u=X(p[i]),v=Y(p[i+1]);
+       if(!(Math.max(x,u)<0||Math.min(x,u)>w||Math.max(y,v)<0||Math.min(y,v)>h)){
+         path.moveTo(x,y);path.lineTo(u,v);seen=true;
+         const len=Math.hypot(u-x,v-y),mx=(x+u)/2,my=(y+v)/2;
+         if(name&&len>best&&mx>45&&mx<w-45&&my>48&&my<h-40){
+           best=len;label=[name,mx,my,Math.atan((v-y)/(u-x)),len];
+         }
+       }
+       x=u;y=v;
+     }
+     if(seen)roads++;
+     if(label)labels.push(label);
+   }
+   paths.forEach((path,r)=>{
+     const width=(zoom-15)*.35+.85+r*.55;
+     c.strokeStyle='rgba(12,28,37,.84)';c.lineWidth=width+1.9;c.stroke(path);
+     c.strokeStyle=r?'#ffe8b0':'#f9f9ef';c.lineWidth=width;c.stroke(path);
+   });
+   const used=[],names=new Set();
+   c.font='600 12px Arial';c.textAlign='center';c.textBaseline='middle';
+   c.strokeStyle='#122833';c.fillStyle='white';c.lineWidth=3.6;
+   for(const [name,x,y,angle,len] of labels){
+     if(names.has(name))continue;
+     const half=c.measureText(name).width/2;
+     if(half>len*.65)continue;
+     const dx=Math.abs(Math.cos(angle))*half+12,dy=Math.abs(Math.sin(angle))*half+12;
+     if(x<dx||x>w-dx||y<dy||y>h-dy-22||used.some(([u,v,a,b])=>Math.abs(x-u)<dx+a&&Math.abs(y-v)<dy+b))continue;
+     used.push([x,y,dx,dy]);names.add(name);
+     c.save();c.translate(x,y);c.rotate(angle);c.strokeText(name,0,0);c.fillText(name,0,0);c.restore();
+   }
+   canvas.dataset.roads=roads;canvas.dataset.buildings=count;canvas.dataset.names=names.size;
+   canvas.hidden=!(roads||count);
+ }
+ map.on('moveend zoomend resize layeradd layerremove',schedule);
+ schedule();
+})();

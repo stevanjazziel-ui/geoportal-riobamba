@@ -1,0 +1,12 @@
+Riobamba · Referencias urbanas sobre Sentinel-2
+Las fechas de las fuentes varían. La cobertura de edificios es parcial y aproximada. Los trazos no representan daños ni límites prediales.
+
+Vías y nombres © colaboradores de OpenStreetMap. Extracto urbano bajo ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+vias.js contiene los tramos por categoría y nombre, con coordenadas X,Y en píxeles globales Web Mercator de nivel 18.
+
+Contornos estimados de edificios · Microsoft Global ML Building Footprints
+https://github.com/microsoft/GlobalMLBuildingFootprints
+Ecuador, cuadro 210010020 publicado el 23/02/2026. La fecha de captura puede ser anterior. Recorte, simplificación y proyección a píxeles del nivel 18. Licencia CDLA Permissive 2.0 incluida en CDLA.txt
+https://cdla.dev/permissive-2-0/
