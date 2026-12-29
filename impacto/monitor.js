@@ -6,6 +6,7 @@ function crearMonitor(){
  panel.innerHTML=`
  <div class="satTop"><strong>Monitoreo satelital</strong><button id="satUpdate">Actualizar</button></div>
  <div class="satModes"><button data-sat="ir">Nubes</button><button data-sat="rain">Lluvia</button><button data-sat="conv">Lluvia posible</button><button data-sat="glm">Rayos</button><button data-sat="wind">Movimiento</button></div>
+ <div class="satModes" id="cloudView" aria-label="Encuadre de nubes" hidden><button aria-pressed="true">Ecuador</button><button aria-pressed="false">Continente</button><button aria-pressed="false">Galápagos</button></div>
  <div class="satCard"><b id="satProduct"></b><div id="satTime"></div><div id="satStatus" role="status"></div><small id="satChecked"></small></div>
  <div id="satFilm"><div class="satTop"><button id="satPlay">Pausar</button><input id="satRange" type="range" aria-label="Fotograma" min="0" step="1" value="0"></div>
  <label>Opacidad<input type="range" id="satOpacity" min="10" max="100" value="80"></label>
@@ -29,25 +30,47 @@ function crearMonitor(){
  const blobs=[];
  const credit='<a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs">NASA GIBS</a> · NOAA GOES';
  function pause(){clearInterval(timer);timer=null;play.textContent='Reproducir'}
- // Mismo rectángulo de las dos teselas GIBS, en píxeles de Mercator a z6.
- const anchor=L.latLng(-1.650833,-78.685214),container=map.getContainer();
- let saved=null,baseZoom=0;
+ const country=L.latLngBounds([[-5.1,-92.15],[1.8,-75.1]]);
+ const regions=[country,L.latLngBounds([[-5.1,-81.15],[1.6,-75.1]]),L.latLngBounds([[-1.65,-92.15],[1.8,-89.1]])];
+ const container=map.getContainer(),view=$('#cloudView');
+ let saved=null,baseZoom=0,grid=[],focus=0;
  function fitClouds(reset=false){
    if(!saved)return;
-   const size=map.getSize(),p=map.project(anchor,6);
-   const width=2*Math.min(p.x-17*256,19*256-p.x);
-   const height=2*Math.min(p.y-32*256,33*256-p.y);
-   const snap=map.options.zoomSnap||1;
-   const scale=Math.max((size.x+4)/width,(size.y+4)/height);
-   const next=Math.ceil(map.getScaleZoom(scale,6)/snap)*snap;
+   const size=map.getSize(),bounds=regions[focus],anchor=bounds.getCenter();
+   if(!size.x||!size.y)return;
+   // Calcular sin el mínimo del encuadre anterior al volver desde las islas.
+   function zoomFor(area){
+     const span=map.project(area.getSouthEast(),5).subtract(map.project(area.getNorthWest(),5));
+     const scale=Math.min(Math.max(1,size.x-32)/span.x,Math.max(1,size.y-38)/span.y);
+     const snap=map.options.zoomSnap||1;
+     return Math.max(1,Math.floor(map.getScaleZoom(scale,5)/snap)*snap)
+   }
+   const next=zoomFor(bounds);
    const zoom=reset||map.getZoom()<=baseZoom?next:Math.max(next,map.getZoom());
    baseZoom=next;
-   map.setMinZoom(next);
-   map.setView(anchor,zoom,{animate:false});
+   map.options.minZoom=next;map.fire('zoomlevelschange');
+   map.setView(anchor,zoom,{animate:false,reset:true});
+   Array.from(view.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===focus));
+   // Cubrir la vista nacional y las dos ampliaciones con el mismo fotograma.
+   const cells=new Map();
+   for(const area of regions){
+     const center=map.project(area.getCenter(),5);
+     const half=size.divideBy(2*map.getZoomScale(zoomFor(area),5)).add([2,2]);
+     const lo=center.subtract(half).divideBy(256).floor(),hi=center.add(half).divideBy(256).floor();
+     for(let x=lo.x;x<=hi.x;x++)for(let y=lo.y;y<=hi.y;y++)cells.set(x+','+y,[x,y])
+   }
+   grid=[...cells.values()];
+   place()
  }
- function resizeClouds(){fitClouds()}
+ Array.from(view.children).forEach((b,i)=>b.onclick=()=>{focus=i;fitClouds(true)});
+ function resizeClouds(){
+   const previous=grid;
+   fitClouds();
+   if(grid.some(([x,y])=>!previous.some(([a,b])=>a===x&&b===y)))load()
+ }
  function lockClouds(){
    if(saved)return;
+   view.hidden=false;focus=0;intro.textContent="Ecuador · Observaciones satelitales · Hora continental";
    map.stop();
    const {minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits}=map.options;
    saved={options:{minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits},
@@ -56,11 +79,11 @@ function crearMonitor(){
    Object.assign(map.options,{scrollWheelZoom:'center',doubleClickZoom:'center',touchZoom:'center',bounceAtZoomLimits:false});
    container.classList.add('cloudFixed');
    map.on('resize',resizeClouds);
-   fitClouds(true);place()
+   fitClouds(true)
  }
  function unlockClouds(){
    if(!saved)return;
-   const prior=saved;saved=null;
+   const prior=saved;saved=null;view.hidden=true;intro.textContent="Riobamba · Observaciones satelitales · Hora de Ecuador";
    map.off('resize',resizeClouds);
    container.classList.remove('cloudFixed');
    Object.assign(map.options,prior.options);
@@ -105,10 +128,11 @@ function crearMonitor(){
    $('#satChecked').textContent='Consulta '+checkTime()+' · Cada 30 s';
  }
  async function images(spec,id,signal,manual=false){
-   const tile=(t,x)=>nasa+'wmts/epsg3857/best/'+spec[2]+'/default/'+t+'/GoogleMapsCompatible_Level6/6/32/'+x+'.png';
+   const level=kind==='ir'?5:6,cells=kind==='ir'?grid:[[17,32],[18,32]];
+   const tile=(t,[x,y])=>nasa+'wmts/epsg3857/best/'+spec[2]+'/default/'+t+'/GoogleMapsCompatible_Level6/'+level+'/'+y+'/'+x+'.png';
    const count=kind==='ir'?13:7,step=spec[4]*60000;
    const old=frames.at(-1)?.t||0;
-   const first=await Promise.all([17,18].map(x=>request(tile('default',x),signal,old?'HEAD':'GET')));
+   const first=await Promise.all((kind==='ir'?cells.slice(0,1):cells).map(x=>request(tile('default',x),signal,old?'HEAD':'GET')));
    if(id!==run)return;
    const dates=first.map(r=>Date.parse(r.headers.get('layer-time-actual')));
    let latest=Math.max(...dates);
@@ -116,8 +140,8 @@ function crearMonitor(){
    const repair=frames.length<count&&(manual||Date.now()-lastRepair>=180000);
    if(old&&latest<=old&&!repair){report();return}
    async function frame(t){
-     const parts=await Promise.all([17,18].map(async x=>{
-       const r=dates[x-17]===t?(old?await request(tile('default',x),signal):first[x-17]):await request(tile(time(t),x),signal);
+     const parts=await Promise.all(cells.map(async (x,i)=>{
+       const r=dates[i]===t?(old?await request(tile('default',x),signal):first[i]):await request(tile(time(t),x),signal);
        if(Date.parse(r.headers.get('layer-time-actual'))!==t)throw Error('Hora');
        return r.blob()
      }));
@@ -127,7 +151,8 @@ function crearMonitor(){
        const layers=await Promise.all(urls.map(async(url,i)=>{
          const img=new Image();img.src=url;await img.decode();
          if(img.width!==256||img.height!==256)throw Error();
-         return L.imageOverlay(img,[map.unproject([(17+i)*256,33*256],6),map.unproject([(18+i)*256,32*256],6)],{pane:'satWeather'})
+         const [x,y]=cells[i];
+         return L.imageOverlay(img,[map.unproject([x*256,(y+1)*256],level),map.unproject([(x+1)*256,y*256],level)],{pane:'satWeather'})
        }));
        if(signal.aborted)throw Error();
        blobs.push(...urls);return {layers,t,urls}
