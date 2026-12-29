@@ -85,3 +85,66 @@ export function assignInferredMotion(buffer,structureIds,inferredMesh,parcelCoun
  }
  return buffer;
 }
+
+// Repair the motion attributes after rectification, including cached geometry.
+// Only inherit across a shared elevated edge with a single, consistent owner.
+export function bindElevatedFaces(buffer,ids,mesh,count){
+ if(!mesh)return buffer;
+ const a=new Float32Array(buffer),owners=new Map(),pending=[];
+ const {rows,grid,width,height,west,north}=mesh;
+ function key(k){return Math.round(a[k]*100)+','+Math.round(a[k+1]*100)+','+Math.round(a[k+2]*100);}
+ function mark(i,id){
+  const r=rows[id-count];
+  for(let k=i;k<i+24;k+=8){
+   if(a[k+2]-r[1]<1.5)continue;
+   const p=key(k),old=owners.get(p);
+   owners.set(p,old===undefined||old===id?id:-1);
+  }
+ }
+ function bind(i,id){
+  const [profile,base,h]=rows[id-count];
+  for(let k=i;k<i+24;k+=8){
+   const tag=a[k+5]>=32?Math.floor(a[k+5]/32)*32:0;
+   a[k+5]=tag+profile;
+   a[k+6]=floorLevel(profile,a[k+2]-base,h);
+   a[k+7]=id;
+  }
+  ids.add(id);
+ }
+ for(let i=0;i+23<a.length;i+=24){
+  const id=a[i+7],r=rows[id-count];
+  if(r&&a[i+15]===id&&a[i+23]===id){
+   if(Math.max(a[i+2],a[i+10],a[i+18])-r[1]>1.4){
+    bind(i,id);mark(i,id);
+   }
+  }else if(a[i+5]<0||Math.max(a[i+6],a[i+14],a[i+22])<=0){
+   pending.push(i);
+  }
+ }
+ for(let pass=0;pass<4&&pending.length;pass++){
+  const found=[];
+  for(let j=pending.length-1;j>=0;j--){
+   const i=pending[j];
+   let id,votes=0,conflict=false;
+   for(let k=i;k<i+24;k+=8){
+    const owner=owners.get(key(k));
+    if(owner===undefined)continue;
+    if(owner<0||(votes&&owner!==id)){conflict=true;break;}
+    id=owner;votes++;
+   }
+   if(conflict||votes<2)continue;
+   const r=rows[id-count];
+   for(let k=i;k<i+24;k+=8){
+    const col=Math.floor(a[k]-west),row=Math.floor(north-a[k+1]),z=a[k+2]-r[1];
+    if(col<0||row<0||col>=width||row>=height||z<.4||z>r[2]+3){conflict=true;break;}
+    const hit=grid[row*width+col];
+    if(hit&&hit!==id-count+1){conflict=true;break;}
+   }
+   if(conflict)continue;
+   found.push([i,id]);pending[j]=pending[pending.length-1];pending.pop();
+  }
+  if(!found.length)break;
+  for(const [i,id] of found){bind(i,id);mark(i,id);}
+ }
+ return buffer;
+}
