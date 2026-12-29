@@ -6,7 +6,6 @@ function crearMonitor(){
  panel.innerHTML=`
  <div class="satTop"><strong>Monitoreo satelital</strong><button id="satUpdate">Actualizar</button></div>
  <div class="satModes"><button data-sat="ir">Nubes</button><button data-sat="rain">Lluvia</button><button data-sat="conv">Lluvia posible</button><button data-sat="glm">Rayos</button><button data-sat="wind">Movimiento</button></div>
- <div class="satModes" id="cloudView" aria-label="Encuadre de nubes" hidden><button aria-pressed="true">Ecuador</button><button aria-pressed="false">Continente</button><button aria-pressed="false">Galápagos</button></div>
  <div class="satCard"><b id="satProduct"></b><div id="satTime"></div><div id="satStatus" role="status"></div><small id="satChecked"></small></div>
  <div id="satFilm"><div class="satTop"><button id="satPlay">Pausar</button><input id="satRange" type="range" aria-label="Fotograma" min="0" step="1" value="0"></div>
  <label>Opacidad<input type="range" id="satOpacity" min="10" max="100" value="80"></label>
@@ -16,7 +15,7 @@ function crearMonitor(){
  <p><a id="satSource" target="_blank" rel="noopener">Fuente y datos</a></p>`;
  $('aside').prepend(panel);
  const specs={
- ir:['GOES Este · Infrarrojo 13','Las zonas más frías pueden indicar nubes altas. La imagen también registra la superficie. Sigue los cambios entre fotogramas.','GOES-East_ABI_Band13_Clean_Infrared','Clean_Longwave_Infrared_Window_Band',10],
+ ir:['GOES Este · Infrarrojo 13','Acerca el mapa y arrástralo para encuadrar una zona. Las zonas más frías pueden indicar nubes altas. La imagen también registra la superficie. Sigue los cambios entre fotogramas.','GOES-East_ABI_Band13_Clean_Infrared','Clean_Longwave_Infrared_Window_Band',10],
  rain:['NASA IMERG · Lluvia estimada','Intensidad media en intervalos de 30 minutos. Sin color puede indicar ausencia de lluvia detectable o falta de datos.','IMERG_Precipitation_Rate_30min','GPM_Precipitation_Rate',30],
  conv:['GOES-19 · Experimental','Señal regional de convección. No confirma lluvia en superficie, no estima milímetros ni sustituye avisos. Puede llover sin indicios.'],
  glm:['GOES-19 · Destellos GLM','Cada punto indica un destello detectado en un radio de 80 km de Riobamba. Incluye actividad dentro de las nubes. No confirma impactos en tierra.'],
@@ -30,39 +29,44 @@ function crearMonitor(){
  const blobs=[];
  const credit='<a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs">NASA GIBS</a> · NOAA GOES';
  function pause(){clearInterval(timer);timer=null;play.textContent='Reproducir'}
- const country=L.latLngBounds([[-5.1,-92.15],[1.8,-75.1]]);
- const regions=[country,L.latLngBounds([[-5.1,-81.15],[1.6,-75.1]]),L.latLngBounds([[-1.65,-92.15],[1.8,-89.1]])];
- const container=map.getContainer(),view=$('#cloudView');
- let saved=null,baseZoom=0,grid=[],focus=0;
+ const mainland=L.latLngBounds([[-5.1,-81.15],[1.6,-75.1]]);
+ const container=map.getContainer();
+ let saved=null,baseZoom=0,grid=[];
+ const overview=L.control({position:'topright'});
+ overview.onAdd=()=>{
+   const button=L.DomUtil.create('button','leaflet-bar');
+   button.id='cloudHome';button.type='button';button.textContent='Ver Ecuador';
+   button.title='Volver a Ecuador continental';
+   Object.assign(button.style,{background:'white',color:'#075764',fontWeight:'700',padding:'8px 12px',cursor:'pointer'});
+   L.DomEvent.disableClickPropagation(button);
+   button.onclick=()=>{map.stop();fitClouds(true)};
+   return button
+ };
+ function alignClouds(){
+   if(saved&&map.getZoom()===baseZoom&&!map.getCenter().equals(mainland.getCenter(),1e-7))
+     map.setView(mainland.getCenter(),baseZoom,{animate:false,reset:true})
+ }
  function fitClouds(reset=false){
    if(!saved)return;
-   const size=map.getSize(),bounds=regions[focus],anchor=bounds.getCenter();
+   const size=map.getSize(),anchor=mainland.getCenter();
    if(!size.x||!size.y)return;
-   // Calcular sin el mínimo del encuadre anterior al volver desde las islas.
-   function zoomFor(area){
-     const span=map.project(area.getSouthEast(),5).subtract(map.project(area.getNorthWest(),5));
-     const scale=Math.min(Math.max(1,size.x-32)/span.x,Math.max(1,size.y-38)/span.y);
-     const snap=map.options.zoomSnap||1;
-     return Math.max(1,Math.floor(map.getScaleZoom(scale,5)/snap)*snap)
-   }
-   const next=zoomFor(bounds);
+   const span=map.project(mainland.getSouthEast(),6).subtract(map.project(mainland.getNorthWest(),6));
+   const scale=Math.min(Math.max(1,size.x-32)/span.x,Math.max(1,size.y-38)/span.y);
+   const snap=map.options.zoomSnap||1;
+   const next=Math.max(1,Math.floor(map.getScaleZoom(scale,6)/snap)*snap);
    const zoom=reset||map.getZoom()<=baseZoom?next:Math.max(next,map.getZoom());
    baseZoom=next;
    map.options.minZoom=next;map.fire('zoomlevelschange');
-   map.setView(anchor,zoom,{animate:false,reset:true});
-   Array.from(view.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===focus));
-   // Cubrir la vista nacional y las dos ampliaciones con el mismo fotograma.
-   const cells=new Map();
-   for(const area of regions){
-     const center=map.project(area.getCenter(),5);
-     const half=size.divideBy(2*map.getZoomScale(zoomFor(area),5)).add([2,2]);
-     const lo=center.subtract(half).divideBy(256).floor(),hi=center.add(half).divideBy(256).floor();
-     for(let x=lo.x;x<=hi.x;x++)for(let y=lo.y;y<=hi.y;y++)cells.set(x+','+y,[x,y])
-   }
-   grid=[...cells.values()];
+   map.setMaxBounds(null);
+   map.setView(zoom===next?anchor:map.getCenter(),zoom,{animate:false,reset:true});
+   const center=map.project(anchor,6);
+   const half=size.divideBy(2*map.getZoomScale(next,6)).add([2,2]);
+   map.setMaxBounds(L.latLngBounds(map.unproject(center.subtract(half),6),map.unproject(center.add(half),6)));
+   const lo=center.subtract(half).divideBy(256).floor(),hi=center.add(half).divideBy(256).floor();
+   grid=[];
+   for(let x=lo.x;x<=hi.x;x++)for(let y=lo.y;y<=hi.y;y++)grid.push([x,y]);
    place()
  }
- Array.from(view.children).forEach((b,i)=>b.onclick=()=>{focus=i;fitClouds(true)});
  function resizeClouds(){
    const previous=grid;
    fitClouds();
@@ -70,24 +74,27 @@ function crearMonitor(){
  }
  function lockClouds(){
    if(saved)return;
-   view.hidden=false;focus=0;intro.textContent="Ecuador · Observaciones satelitales · Hora continental";
+   intro.textContent="Ecuador continental · Observaciones satelitales · Hora continental";
    map.stop();
-   const {minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits}=map.options;
-   saved={options:{minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits},
-     center:map.getCenter(),zoom:map.getZoom(),handlers:[map.dragging,map.boxZoom,map.keyboard].filter(h=>h?.enabled())};
-   saved.handlers.forEach(h=>h.disable());
-   Object.assign(map.options,{scrollWheelZoom:'center',doubleClickZoom:'center',touchZoom:'center',bounceAtZoomLimits:false});
+   const {minZoom,maxBounds,maxBoundsViscosity,bounceAtZoomLimits}=map.options;
+   saved={options:{minZoom,maxBoundsViscosity,bounceAtZoomLimits},maxBounds,center:map.getCenter(),zoom:map.getZoom()};
+   Object.assign(map.options,{maxBoundsViscosity:1,bounceAtZoomLimits:false});
+   overview.addTo(map);
+   map.on('moveend',alignClouds);
    container.classList.add('cloudFixed');
    map.on('resize',resizeClouds);
    fitClouds(true)
  }
  function unlockClouds(){
    if(!saved)return;
-   const prior=saved;saved=null;view.hidden=true;intro.textContent="Riobamba · Observaciones satelitales · Hora de Ecuador";
+   const prior=saved;saved=null;intro.textContent="Riobamba · Observaciones satelitales · Hora de Ecuador";
    map.off('resize',resizeClouds);
    container.classList.remove('cloudFixed');
    Object.assign(map.options,prior.options);
-   prior.handlers.forEach(h=>h.enable());
+   map.off('moveend',alignClouds);
+   overview.remove();
+   map.setMaxBounds(prior.maxBounds||null);
+   map.fire('zoomlevelschange');
    map.setView(prior.center,prior.zoom,{animate:false});place()
  }
 
@@ -128,7 +135,7 @@ function crearMonitor(){
    $('#satChecked').textContent='Consulta '+checkTime()+' · Cada 30 s';
  }
  async function images(spec,id,signal,manual=false){
-   const level=kind==='ir'?5:6,cells=kind==='ir'?grid:[[17,32],[18,32]];
+   const level=6,cells=kind==='ir'?grid:[[17,32],[18,32]];
    const tile=(t,[x,y])=>nasa+'wmts/epsg3857/best/'+spec[2]+'/default/'+t+'/GoogleMapsCompatible_Level6/'+level+'/'+y+'/'+x+'.png';
    const count=kind==='ir'?13:7,step=spec[4]*60000;
    const old=frames.at(-1)?.t||0;

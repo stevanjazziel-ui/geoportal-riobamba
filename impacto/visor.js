@@ -60,9 +60,7 @@ const labels=L.layerGroup()
 function place(){
  labels.clearLayers()
  if(map.getContainer().classList.contains('cloudFixed')&&map.getZoom()<10.5){
-   const label=(point,name)=>L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng(point).setContent(name).addTo(labels)
-   label([-.55,-90.5],'Galápagos')
-   label([-1.650833,-78.685214],map.getZoom()<7?'Ecuador continental':'Riobamba')
+   L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([-1.650833,-78.685214]).setContent('Riobamba').addTo(labels)
    return
  }
  for(const r of rows)if((map.getZoom()>12||r.tipo==='Rural'||r===current)&&(!filter||r.flag))
