@@ -29,6 +29,44 @@ function crearMonitor(){
  const blobs=[];
  const credit='<a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs">NASA GIBS</a> · NOAA GOES';
  function pause(){clearInterval(timer);timer=null;play.textContent='Reproducir'}
+ // Mismo rectángulo de las dos teselas GIBS, en píxeles de Mercator a z6.
+ const anchor=L.latLng(-1.650833,-78.685214),container=map.getContainer();
+ let saved=null,baseZoom=0;
+ function fitClouds(reset=false){
+   if(!saved)return;
+   const size=map.getSize(),p=map.project(anchor,6);
+   const width=2*Math.min(p.x-17*256,19*256-p.x);
+   const height=2*Math.min(p.y-32*256,33*256-p.y);
+   const snap=map.options.zoomSnap||1;
+   const scale=Math.max((size.x+4)/width,(size.y+4)/height);
+   const next=Math.ceil(map.getScaleZoom(scale,6)/snap)*snap;
+   const zoom=reset||map.getZoom()<=baseZoom?next:Math.max(next,map.getZoom());
+   baseZoom=next;
+   map.setMinZoom(next);
+   map.setView(anchor,zoom,{animate:false});
+ }
+ function resizeClouds(){fitClouds()}
+ function lockClouds(){
+   if(saved)return;
+   map.stop();
+   const {minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits}=map.options;
+   saved={options:{minZoom,scrollWheelZoom,doubleClickZoom,touchZoom,bounceAtZoomLimits},
+     center:map.getCenter(),zoom:map.getZoom(),handlers:[map.dragging,map.boxZoom,map.keyboard].filter(h=>h?.enabled())};
+   saved.handlers.forEach(h=>h.disable());
+   Object.assign(map.options,{scrollWheelZoom:'center',doubleClickZoom:'center',touchZoom:'center',bounceAtZoomLimits:false});
+   container.classList.add('cloudFixed');
+   map.on('resize',resizeClouds);
+   fitClouds(true);place()
+ }
+ function unlockClouds(){
+   if(!saved)return;
+   const prior=saved;saved=null;
+   map.off('resize',resizeClouds);
+   container.classList.remove('cloudFixed');
+   Object.assign(map.options,prior.options);
+   prior.handlers.forEach(h=>h.enable());
+   map.setView(prior.center,prior.zoom,{animate:false});place()
+ }
 
  function stop(){
    conv.reset();
@@ -204,6 +242,7 @@ function crearMonitor(){
    if(!current)map.fitBounds(L.latLng(-1.67,-78.65).toBounds(170000),{animate:false})
  }
  async function load(){
+   if(kind==='ir')lockClouds();else unlockClouds();
    stop();controller=new AbortController();const id=run,spec=specs[kind];
    panel.querySelectorAll('[data-sat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sat===kind));
    $('#satProduct').textContent=spec[0];$('#satDescription').textContent=spec[1];
@@ -226,6 +265,6 @@ function crearMonitor(){
    if(on===active)return;
    active=on;document.body.classList.toggle('satOpen',on);
    if(on){group.addTo(map);map.attributionControl.addAttribution(credit);$('aside').scrollTop=0;load()}
-   else{stop();group.remove();map.attributionControl.removeAttribution(credit)}
+   else{unlockClouds();stop();group.remove();map.attributionControl.removeAttribution(credit)}
  }
 }

@@ -53,12 +53,16 @@ function style(f){
 }
 const polygons=L.geoJSON(territorio,{style,onEachFeature(f,l){
  const r=f.properties
- shapes[r.cc]=l;l.on('click',()=>{if(!filter||r.flag)select(r)})
+ shapes[r.cc]=l;l.on('click',()=>{if(!map.getContainer().classList.contains('cloudFixed')&&(!filter||r.flag))select(r)})
  l.bindTooltip(()=>topic==='sat'?r.c:'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
 }}).addTo(map)
 const labels=L.layerGroup()
 function place(){
  labels.clearLayers()
+ if(map.getContainer().classList.contains('cloudFixed')&&map.getZoom()<10.5){
+   L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([-1.650833,-78.685214]).setContent('Riobamba').addTo(labels)
+   return
+ }
  for(const r of rows)if((map.getZoom()>12||r.tipo==='Rural'||r===current)&&(!filter||r.flag))
  L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([r.lat,r.lon]).setContent(r.c).addTo(labels)
 }
@@ -66,7 +70,7 @@ labels.addTo(map);map.on('zoomend',place)
 town.add(new Option('Todo el cantón',''))
 for(const r of [...rows].sort((a,b)=>a.c.localeCompare(b.c,'es')))town.add(new Option(r.c,r.cc))
 town.onchange=()=>select(rows.find(r=>r.cc===town.value))
-function select(r){if(r&&!r.flag)filter=false;current=r;town.value=r?.cc||'';map.fitBounds(r?shapes[r.cc].getBounds():polygons.getBounds(),{padding:[20,20]});render()}
+function select(r){if(r&&!r.flag)filter=false;current=r;town.value=r?.cc||'';if(topic!=='sat')monitor(false);if(!map.getContainer().classList.contains('cloudFixed'))map.fitBounds(r?shapes[r.cc].getBounds():polygons.getBounds(),{padding:[20,20]});render()}
 $('#home').onclick=()=>{topic='sit';day=-1;filter=false;select()}
 for(const [k,[label]] of Object.entries(topics)){
  const b=document.createElement('button');b.textContent=label;b.dataset.key=k
