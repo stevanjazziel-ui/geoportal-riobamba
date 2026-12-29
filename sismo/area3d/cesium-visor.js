@@ -24,7 +24,7 @@ const facadeAlignment=pilotData('datos/alineacion-piloto28.json').then(r=>{
 }).catch(()=>pilotData('datos/alineacion-franjas.json?v=1').then(r=>r.json()).catch(()=>({})));
 const mobileAR=document.documentElement.classList.contains('ra');
 let startAR;
-import {assignInferredMotion,floorLevel} from './movimiento-malla.js?v=2';
+import {assignInferredMotion,floorLevel,bindElevatedFaces} from './movimiento-malla.js?v=3';
 import {dataResponse} from '../datos-web.js?v=mc41';
 import {photoFilter,photographicDetail,restoredTexture} from './acabado.js?v=10';
 import {initializeRectification,rectifyMesh} from './rectificar.js?v=fachadas-y-cubiertas3';
@@ -849,7 +849,7 @@ async function loadTile(id){
   gltf.buffers[0].byteLength=binary.size;
   gltf.bufferViews[0].byteLength=binary.size;
   for(const accessor of gltf.accessors)accessor.count=binary.size/32;
-  gltf.buffers[0].uri=objectURL(binary);
+  gltf.buffers[0].uri=objectURL(new Blob([bindElevatedFaces(await binary.arrayBuffer(),structureIds,inferredMesh,catalog.parcels.length)],{type:"application/octet-stream"}));
   let surface=photo;
   if(kn){
    const enhanced=await restoredTexture(id,photo);
