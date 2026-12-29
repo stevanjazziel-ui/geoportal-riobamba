@@ -71,11 +71,17 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: .
+
+      - name: Esperar la disponibilidad del paquete de Pages
+        run: sleep 12
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       - name: Confirmar turno en el visor público
         run: python3 .github/turno.py publico
