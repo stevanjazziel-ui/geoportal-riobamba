@@ -162,6 +162,7 @@ window.fondoRio=(()=>{
 })();
 
 (()=>{
+ const safeText=s=>{const el=document.createElement('span');el.textContent=s;return el.innerHTML};
  const old=$('#ly_edif'),panel=document.createElement('div');
  old.parentElement.lastChild.textContent=' Huellas · inventario anterior';
  panel.style.cssText='margin:10px 0;background:#eef6f6;border-radius:9px;padding:10px 12px;font-size:14px';
@@ -177,7 +178,7 @@ window.fondoRio=(()=>{
  const total='#b80046',partial='#ffc34d';
  function hide(){
    info.hidden=true;
-   if(layer&&map.hasLayer(layer)){map.removeLayer(layer);map.removeLayer(renderer);map.attributionControl.removeAttribution(credit)}
+   if(layer&&map.hasLayer(layer)){map.removeLayer(layer);map.removeLayer(renderer);layer=null;map.attributionControl.removeAttribution(credit)}
  }
  function show(){
    if(!input.checked||mode!=='continuo'){hide();return}
@@ -185,7 +186,7 @@ window.fondoRio=(()=>{
    if(!window.expuestasRio){
      if(pending)return;
      pending=true;info.textContent='Cargando edificaciones…';
-     const s=document.createElement('script');s.src='urbana/expuestas.js?v=1';
+     const s=document.createElement('script');s.src='urbana/territorio.js?v=1';
      s.onload=()=>{pending=false;show()};
      s.onerror=()=>{pending=false;input.checked=false;info.textContent='No se cargaron las huellas. Marca de nuevo para reintentar.'};
      document.head.appendChild(s);return;
@@ -194,7 +195,7 @@ window.fondoRio=(()=>{
      layer=L.geoJSON(window.expuestasRio,{
        pane:'exposicionMS',renderer,bubblingMouseEvents:false,smoothFactor:.2,
        style:f=>({color:'#321e34',weight:1,fillColor:f.properties.total?total:partial,fillOpacity:.92}),
-       onEachFeature:(f,l)=>l.bindPopup('<b>Exposición potencial '+(f.properties.total?'total':'parcial')+'</b><br>Zona cantonal Z'+f.properties.z+'<br>Huella estimada · Microsoft<br>Modelo de 30 m · Sin daño confirmado',{maxWidth:220})
+       onEachFeature:(f,l)=>l.bindPopup('<b>Exposición potencial '+(f.properties.total?'total':'parcial')+'</b><br>'+safeText(f.properties.b)+' · '+safeText(f.properties.p)+'<br>Zona cantonal Z'+f.properties.z+'<br>Huella estimada · Microsoft<br>Modelo de 30 m · Sin daño confirmado',{maxWidth:220})
      });
    }
    if(!map.hasLayer(layer)){
@@ -205,7 +206,65 @@ window.fondoRio=(()=>{
     '<div class="modelLegend"><span><i style="background:'+total+'"></i>221 completas</span><span><i style="background:'+partial+'"></i>1.093 parciales</span></div>'+
     '<small>Exposición potencial según las 38 zonas cantonales (celdas de 30 m). Cobertura parcial de Microsoft. Sin daños confirmados.</small>'+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><button type="button" id="msFit">Ver conjunto</button><a download href="urbana/exposicion_urbana.csv">CSV por zona</a></div>';
-   $('#msFit').onclick=()=>map.fitBounds(layer.getBounds(),{padding:[24,24],animate:false});
+   info.insertAdjacentHTML('beforeend',`
+    <section id="msArea" style="margin-top:10px;border-top:1px solid #bad4d5;padding-top:10px">
+     <strong>Exposición por parroquia y barrio</strong>
+     <select aria-label="Filtrar por parroquia" id="msPar" style="width:100%;margin:6px 0"><option value="">Todas las parroquias</option></select>
+     <select aria-label="Filtrar por barrio" id="msBar" style="width:100%;margin:0 0 6px"><option value="">Todos los barrios</option></select>
+     <div id="msCount" style="font-weight:700;padding:4px 0"></div>
+     <div style="display:flex;gap:5px;margin:5px 0">
+      <button type="button" id="msP">Parroquias</button><button type="button" id="msB">Barrios</button>
+     </div>
+     <div style="max-height:214px;overflow:auto;background:white;border-radius:6px">
+      <table style="width:100%;font-size:12px;line-height:1.35;border-collapse:collapse;text-align:right">
+      <thead style="position:sticky;top:0;background:#d9ebeb"><tr><th id="msCol" style="text-align:left;padding:7px"></th><th>Total</th><th>Compl.</th><th style="padding:5px">Parc.</th></tr></thead>
+      <tbody id="msRows"></tbody></table>
+     </div>
+     <div style="display:flex;flex-wrap:wrap;gap:9px;margin:8px 0">CSV
+     <a href="urbana/parroquias.csv" download>Parroquias</a><a href="urbana/barrios.csv" download>Barrios</a><a href="urbana/desglose.csv" download>Desglose</a></div>
+     <details><summary>Cómo se cuentan</summary><small>Una huella por territorio según la mayor superficie de intersección con cada límite de la cartografía base de Riobamba. Se agrupan nombres iguales. Hay 48 huellas en barrios sin nombre y 9 fuera de los límites barriales. Un cero indica que no se identificaron huellas expuestas en este inventario. La tabla resume la parroquia elegida o la ciudad. Los CSV incluyen toda la ciudad.</small></details>
+    </section>`);
+   const par=$('#msPar'),bar=$('#msBar'),rows=$('#msRows'),all=window.expuestasRio;
+   for(const p of window.parroquiasMS)par.add(new Option(p,p));
+   const subset=()=>all.filter(f=>!par.value||f.properties.p===par.value);
+   const num=n=>n.toLocaleString('es-EC');
+   function list(){
+     bar.length=1;
+     for(const b of [...new Set(subset().map(f=>f.properties.b))].sort((a,b)=>a.localeCompare(b,'es')))bar.add(new Option(b,b));
+   }
+   function table(k){
+     const byP=k==='p',groups=new Map();
+     if(byP)for(const p of window.parroquiasMS)groups.set(p,[0,0]);
+     for(const {properties:f} of byP?all:subset()){
+       if(!groups.has(f[k]))groups.set(f[k],[0,0]);
+       const v=groups.get(f[k]);v[0]++;if(f.total)v[1]++;
+     }
+     $('#msP').setAttribute('aria-pressed',byP);$('#msB').setAttribute('aria-pressed',!byP);
+     $('#msCol').textContent=byP?'Parroquia':'Barrio';
+     rows.replaceChildren();rows.parentElement.parentElement.scrollTop=0;
+     for(const [name,[n,t]] of [...groups].sort((a,b)=>b[1][0]-a[1][0]||a[0].localeCompare(b[0],'es'))){
+       const tr=rows.insertRow();tr.style.borderBottom='1px solid #deebec';
+       const btn=document.createElement('button');btn.type='button';btn.textContent=name;
+       btn.style.cssText='font-size:12px;color:#00676a;text-align:left;background:none;border:0;padding:7px 5px;white-space:normal;overflow-wrap:anywhere;width:100%;text-decoration:underline';
+       btn.onclick=()=>{if(byP){par.value=name;par.onchange()}else{bar.value=name;bar.onchange()}};
+       tr.insertCell().append(btn);
+       for(const val of [n,t,n-t]){const td=tr.insertCell();td.textContent=num(val);td.style.padding='4px'}
+     }
+   }
+   function filter(zoom=true){
+     const items=subset().filter(f=>!bar.value||f.properties.b===bar.value);
+     const n=items.length,t=items.filter(f=>f.properties.total).length;
+     $('#msCount').textContent='En el mapa · '+num(n)+' huellas · '+num(t)+' completas · '+num(n-t)+' parciales';
+     if(!zoom)return;
+     map.closePopup();layer.clearLayers();layer.addData(items);
+     if(n)map.fitBounds(layer.getBounds(),{padding:[22,22],maxZoom:18,animate:false});
+   }
+   par.onchange=()=>{list();table(par.value?'b':'p');filter()};
+   bar.onchange=()=>{table('b');filter()};
+   $('#msP').onclick=()=>table('p');$('#msB').onclick=()=>table('b');
+   $('#msFit').onclick=()=>{par.value='';par.onchange()};
+   list();table('p');filter(false);
+
  }
  input.onchange=()=>{
    if(input.checked&&old.checked)old.click();
