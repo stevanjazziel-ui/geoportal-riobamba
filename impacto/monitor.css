@@ -21,3 +21,14 @@
 
 #satIntro,.satOpen #period{display:none!important}.satOpen #satIntro{display:block!important}
 @media(max-width:600px){.satOpen .leaflet-control-attribution{max-width:53vw;font-size:9px}.satOpen #legend{max-width:40vw;padding:6px}}
+
+#monitor .satModes{display:grid;grid-template-columns:repeat(3,1fr)}
+#monitor .satModes button{height:100%}
+#monitor [data-sat=wind]{grid-column:span 2}
+#satConv{font-size:14px}
+.convTitle{font-size:16px;font-weight:700;color:#075764;margin:15px 0 5px}
+.convRow{padding:8px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce6ec}
+.convYes{background:#e4efff;padding:3px 6px;border-radius:5px;color:#144587}
+.convKey{display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:12px;margin:13px 0 8px}
+.convKey i{display:inline-block;width:14px;height:12px;border-radius:3px;margin-right:5px;vertical-align:middle}
+#satConv summary{font-weight:600;cursor:pointer;color:#086271;margin-top:12px}

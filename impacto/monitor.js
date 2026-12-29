@@ -5,7 +5,7 @@ function crearMonitor(){
  panel.id='monitor';
  panel.innerHTML=`
  <div class="satTop"><strong>Monitoreo satelital</strong><button id="satUpdate">Actualizar</button></div>
- <div class="satModes"><button data-sat="ir">Nubes</button><button data-sat="rain">Lluvia</button><button data-sat="glm">Rayos</button><button data-sat="wind">Movimiento</button></div>
+ <div class="satModes"><button data-sat="ir">Nubes</button><button data-sat="rain">Lluvia</button><button data-sat="conv">Lluvia posible</button><button data-sat="glm">Rayos</button><button data-sat="wind">Movimiento</button></div>
  <div class="satCard"><b id="satProduct"></b><div id="satTime"></div><div id="satStatus" role="status"></div><small id="satChecked"></small></div>
  <div id="satFilm"><div class="satTop"><button id="satPlay">Pausar</button><input id="satRange" type="range" aria-label="Fotograma" min="0" step="1" value="0"></div>
  <label>Opacidad<input type="range" id="satOpacity" min="10" max="100" value="80"></label>
@@ -17,6 +17,7 @@ function crearMonitor(){
  const specs={
  ir:['GOES Este · Infrarrojo 13','Las zonas más frías pueden indicar nubes altas. La imagen también registra la superficie. Sigue los cambios entre fotogramas.','GOES-East_ABI_Band13_Clean_Infrared','Clean_Longwave_Infrared_Window_Band',10],
  rain:['NASA IMERG · Lluvia estimada','Intensidad media en intervalos de 30 minutos. Sin color puede indicar ausencia de lluvia detectable o falta de datos.','IMERG_Precipitation_Rate_30min','GPM_Precipitation_Rate',30],
+ conv:['GOES-19 · Experimental','Señal regional de convección. No confirma lluvia en superficie, no estima milímetros ni sustituye avisos. Puede llover sin indicios.'],
  glm:['GOES-19 · Destellos GLM','Cada punto indica un destello detectado en un radio de 80 km de Riobamba. Incluye actividad dentro de las nubes. No confirma impactos en tierra.'],
  wind:['GOES-19 · Movimiento de nubes','Las flechas indican hacia dónde se mueven las nubes a distintas alturas en un radio de 80 km. Pulsa una flecha para consultar velocidad y presión. No predicen la trayectoria de una tormenta.']
  };
@@ -24,11 +25,13 @@ function crearMonitor(){
  const group=L.layerGroup(),clock=t=>new Date(t).toLocaleString('es-EC',{timeZone:'America/Guayaquil',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const badge=$('#legend'),status=$('#satStatus'),range=$('#satRange'),play=$('#satPlay');
  const pane=map.createPane('satWeather');pane.style.zIndex=340;pane.style.pointerEvents='none';
- let active=false,kind='ir',run=0,frames=[],index=0,timer,refresh,controller,parser;
+ let active=false,kind=location.hash.split('/')[2]==='conv'?'conv':'ir',run=0,frames=[],index=0,timer,refresh,controller,parser;
  const blobs=[];
  const credit='<a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs">NASA GIBS</a> · NOAA GOES';
  function pause(){clearInterval(timer);timer=null;play.textContent='Reproducir'}
+
  function stop(){
+   conv.reset();
    run++;busy=false;lastRepair=0;controller?.abort();clearTimeout(refresh);pause();group.clearLayers();frames=[];
    for(const url of blobs.splice(0))URL.revokeObjectURL(url)
  }
@@ -38,6 +41,7 @@ function crearMonitor(){
  }
  const time=t=>new Date(t).toISOString().slice(0,19)+'Z';
  const age=t=>{const m=Math.max(0,Math.floor((Date.now()-t)/60000));return (m>=60?Math.floor(m/60)+' h ':'')+m%60+' min'};
+ const conv=monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,badge,status});
  function show(i){
    if(!frames.length)return;
    frames[index].layers.forEach(l=>group.removeLayer(l));
@@ -207,13 +211,14 @@ function crearMonitor(){
    $('#satSource').href=spec[2]?'https://worldview.earthdata.nasa.gov/':'https://registry.opendata.aws/noaa-goes/';
    if(spec[2])$('#satScale').src=nasa+'legends/'+spec[3]+'_H.svg';
    $('#satChecked').textContent='';
+   if(kind==='conv')return conv.start();
    if(spec[2])return checkImages();
    try{await vectors(id,controller.signal)}
    catch(e){if(id===run){status.textContent='Datos no disponibles. Vuelve a intentar.';badge.textContent='Sin datos';console.warn(e)}}
    if(id===run)refresh=setTimeout(()=>{if(active&&!document.hidden)load()},600000)
  }
  panel.querySelectorAll('[data-sat]').forEach(b=>b.onclick=()=>{kind=b.dataset.sat;load()});
- const retry=()=>{if(active&&!document.hidden){if(specs[kind][2])checkImages(true);else load()}};
+ const retry=()=>{if(active&&!document.hidden){if(kind==='conv')conv.refresh();else if(specs[kind][2])checkImages(true);else load()}};
  $('#satUpdate').onclick=retry;
  window.addEventListener('online',retry);
  document.addEventListener('visibilitychange',retry);
