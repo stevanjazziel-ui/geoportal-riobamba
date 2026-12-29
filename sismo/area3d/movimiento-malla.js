@@ -118,6 +118,23 @@ export function bindElevatedFaces(buffer,ids,mesh,count){
     bind(i,id);mark(i,id);
    }
   }else if(a[i+5]<0||Math.max(a[i+6],a[i+14],a[i+22])<=0){
+   const x=(a[i]+a[i+8]+a[i+16])/3,y=(a[i+1]+a[i+9]+a[i+17])/3;
+   const z=(a[i+2]+a[i+10]+a[i+18])/3;
+   const col=Math.floor(x-west),line=Math.floor(north-y);
+   if(col<0||line<0||col>=width||line>=height)continue;
+   const cell=line*width+col,face=mesh.planes[mesh.edgeGrid[cell]-1];
+   const owner=grid[cell]||face?.[0]||mesh.fringe[cell],row=rows[owner-1];
+   if(row&&row[0]>=0&&z>row[1]+.55&&z<row[1]+row[2]+3){
+    const roof=matchesRoof(mesh.roofPlanes?.[owner],row,x,y,z);
+    let wall=face?.[0]===owner;
+    for(let k=i;k<i+24;k+=8){
+     if(wall&&Math.abs(face[1]*a[k]+face[2]*a[k+1]-face[3]-face[4])>1.05)wall=false;
+    }
+    const rise=Math.max(a[i+2],a[i+10],a[i+18])-Math.min(a[i+2],a[i+10],a[i+18]);
+    if(roof||(wall&&rise>.12)){
+     bind(i,count+owner-1);mark(i,count+owner-1);continue;
+    }
+   }
    pending.push(i);
   }
  }
