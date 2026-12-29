@@ -60,6 +60,8 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
  node.id='satConv';node.hidden=true;document.querySelector('#satFilm').after(node);
  let latest=0,busy=false,session,timeout,recheck=false;
  const scans=new Map();
+ const hour=t=>Math.floor(t/3600000)*3600000;
+ const localFilter=filtroHorario({node,clock,hour,list,scan,lightning,library});
  async function retry(job,signal){
    try{return await job()}catch(error){
      if(signal.aborted)throw error;
@@ -69,9 +71,9 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
  }
  const origin=L.latLng(-1.650833,-78.685214);
  const product={HT:'ABI-L2-ACHAF',TEMP:'ABI-L2-ACHTF',GLM:'GLM-L2-LCFA'};
- const hour=t=>Math.floor(t/3600000)*3600000;
+
  function reset(){
-   session?.abort();session=null;latest=0;recheck=false;scans.clear();clearTimeout(timeout);busy=false;node.hidden=true;node.replaceChildren()
+   session?.abort();localFilter.reset();session=null;latest=0;recheck=false;scans.clear();clearTimeout(timeout);busy=false;node.hidden=true;node.replaceChildren()
  }
  async function list(key,t,signal){
    const d=new Date(t),y=d.getUTCFullYear(),day=1+Math.floor((t-Date.UTC(y,0))/86400000);
@@ -79,10 +81,10 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
    const r=await fetch(noaa+'?list-type=2&prefix='+prefix,{signal:AbortSignal.any([signal,AbortSignal.timeout(14000)]),cache:'no-store'});
    if(!r.ok)throw Error('Catálogo NOAA');
    const entries=[];
-   for(const m of (await r.text()).matchAll(/<Key>([^<]+_G19_s(\d+)_e(\d+)_c\d+\.nc)<\/Key>/g)){
+   for(const m of (await r.text()).matchAll(/<Key>([^<]+_G19_s(\d+)_e(\d+)_c(\d+)\.nc)<\/Key>/g)){
      const start=stamp(m[2]),end=stamp(m[3]);
      if(end>Date.now()+60000||end<=start||!m[1].startsWith(prefix))continue;
-     entries.push({url:noaa+m[1],start,end,t:Math.floor(start/600000)*600000})
+     entries.push({created:stamp(m[4]),url:noaa+m[1],start,end,t:Math.floor(start/600000)*600000})
    }
    return entries.sort((a,b)=>b.start-a.start)
  }
@@ -100,10 +102,10 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
    }
    return data
  }
- async function lightning(end,signal,lib){
+ async function lightning(end,signal,lib,limit=Infinity){
    const t=Math.floor(end/20000)*20000;
    const files=(await Promise.all([...new Set([hour(t-1),hour(t-300000)])].map(h=>list('GLM',h,signal)))).flat();
-   const slots=new Map(files.filter(f=>f.start>=t-300000&&f.end<=t&&f.end-f.start===20000).map(f=>[f.start,f]));
+   const slots=new Map(files.filter(f=>f.created<limit&&f.start>=t-300000&&f.end<=t&&f.end-f.start===20000).map(f=>[f.start,f]));
    const points=[],queue=[...slots.values()];let valid=0;
    async function worker(){
      while(queue.length&&!signal.aborted){
@@ -157,6 +159,7 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
  }
  async function refresh(){
    if(!session||busy)return;
+   localFilter.update(session.signal);
    clearTimeout(timeout);busy=true;
    const signal=session.signal,now=Date.now(),h=hour(now);
    try{
@@ -187,4 +190,67 @@ function monitorConvectivo({map,group,noaa,library,request,stamp,clock,age,fmt,b
    }
  }
  return {reset,refresh,start(){session=new AbortController();map.fitBounds(origin.toBounds(110000),{animate:false});refresh()}}
+}
+function filtroHorario({node,clock,hour,list,scan,lightning,library}){
+ const panel=document.createElement('section');
+ panel.id='satLocal';panel.hidden=true;node.before(panel);
+ panel.innerHTML='<div class="convTitle">Lluvia por estación · Experimental</div><div id="franja"></div><div id="senales" aria-live="polite"></div><small>Puede llover sin señal. Consulta los avisos del INAMHI.</small><details><summary>Resultados y límites del filtro</summary><p>Del 14 al 29 de diciembre de 2026 se compararon 474 registros horarios de Politécnica y Tunshi. De 116 señales, 16 coincidieron con lluvia y 100 fueron falsas (13,79 % de precisión). Se detectaron 16 de 21 horas lluviosas (76,19 %).</p><p>El ajuste redujo las falsas de 114 a 100 en los días usados para diseñarlo. En los días posteriores quedaron 26 con ambos filtros. Falta probarlo con más lluvias.</p><p>GOES-19 y GLM se combinan con pronósticos previos de Open-Meteo a 24 y 48 h. Se exige apoyo de dos modelos con al menos 0,1 mm, un valor de 0,5 mm o más y humedad prevista ≥ 80 % o rayos. Se usan nubes en 15 km con referencia regional de 50 km o destellos regionales. Las estaciones pueden compartir celdas de pronóstico.</p></details>';
+ const label=panel.querySelector('#franja'),result=panel.querySelector('#senales');
+ const sites=[['Politécnica',-1.650833,-78.685214],['Tunshi',-1.751070,-78.62843]];
+ const models=['gfs_seamless','ecmwf_ifs025','icon_seamless','gem_seamless','ukmo_seamless','meteofrance_seamless'];
+ let done=0,running=false,retryAt=0;
+ const local=t=>new Date(t-18000000).toISOString().slice(0,16);
+ async function forecasts(end,signal){
+  const date=local(end).slice(0,10);
+  async function get(fields,ms){
+   const q=new URLSearchParams({latitude:sites.map(s=>s[1]).join(','),longitude:sites.map(s=>s[2]).join(','),timezone:'America/Guayaquil',start_date:date,end_date:date,hourly:fields.join(','),models:ms.join(',')});
+   const res=await fetch('https://previous-runs-api.open-meteo.com/v1/forecast?'+q,{signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])});
+   if(!res.ok)throw Error('Pronósticos no disponibles');
+   const data=await res.json();
+   return sites.map((s,j)=>{
+    const p=data[j],h=p.hourly,i=h.time.indexOf(local(end));
+    if(i<0||p.utc_offset_seconds!==-18000||Math.abs(p.latitude-s[1])>.25||Math.abs(p.longitude-s[2])>.25)throw Error('Hora o punto');
+    return fields.map(f=>ms.map(m=>h[f+'_'+m]?.[i]))
+   })
+  }
+  return Promise.all([get(['precipitation_previous_day1','precipitation_previous_day2'],models),get(['relative_humidity_2m_previous_day1'],models.slice(0,3))])
+ }
+ function classify(j,a,b,z,g,rain,rh){
+  if([a.stat,b.stat,z.stat].some(x=>!Number.isFinite(x))||g.valid!==15||rain.flat().some(x=>!Number.isFinite(x)||x<0)||rh.some(x=>!Number.isFinite(x)||x<0||x>100))return null;
+  const [,lat,lon]=sites[j];
+  function quantile(field,q){
+   const v=field.values.filter(p=>Math.hypot((p.lon-lon)*111.27,(p.lat-lat)*110.58)<=15);
+   if(v.length<3)return null;
+   const x=(v.length-1)*q,l=Math.floor(x);
+   return v[l].value+(v[Math.ceil(x)].value-v[l].value)*(x-l)
+  }
+  const h=quantile(a,.9),u=quantile(b,.9),t=quantile(z,.1);
+  const region=z.stat<=-40||a.stat>=10||a.stat-b.stat>=1;
+  const clouds=region&&([h,u,t].includes(null)||(j===0?Number(h>=10)+Number(h-u>=1)+Number(t<=-30)>=2:h>=8&&t<=-30));
+  const flash=g.points.length>0;
+  return (clouds||flash)&&rain.some(v=>v.filter(x=>x>=.1).length>=2)&&Math.max(...rain.flat())>=.5&&(flash||Math.max(...rh)>=80)
+ }
+ async function update(signal){
+  const now=Date.now(),start=hour(now+900000),end=start+3600000;
+  if(signal.aborted||running||done===start||now<retryAt)return;
+  running=true;panel.hidden=false;label.textContent=clock(start)+' – '+local(end).slice(-5)+' · Ecuador';
+  result.textContent='Consultando datos…';
+  try{
+   const lib=await library(),slot=start-1800000;
+   async function frame(k,t){
+    const item=(await list(k,hour(t),signal)).find(x=>x.t===t&&x.created<start);
+    if(!item)throw Error('Barrido pendiente');
+    return scan(k,item,signal,lib)
+   }
+   const [a,b,z,g,[prec,hum]]=await Promise.all([frame('HT',slot),frame('HT',slot-2400000),frame('TEMP',slot),lightning(slot+580000,signal,lib,start),forecasts(end,signal)]);
+   if(signal.aborted)return;
+   if(Date.now()>=end)throw Error('Hora vencida');
+   const flags=sites.map((s,j)=>classify(j,a,b,z,g,prec[j],hum[j][0]));
+   result.innerHTML=flags.map((flag,j)=>'<div class="localRow"><span>'+sites[j][0]+'</span><b>'+(flag===null?'Sin datos':flag?'Lluvia posible':'Sin señal')+'</b></div>').join('');
+   if(flags.every(x=>x!==null))done=start;else retryAt=Date.now()+90000
+  }catch(e){
+   if(!signal.aborted){result.textContent='Sin datos completos · Se reintentará';retryAt=Date.now()+90000}
+  }finally{if(!signal.aborted)running=false}
+ }
+ return {update,reset(){running=false;done=0;retryAt=0;panel.hidden=true;result.replaceChildren()}}
 }

@@ -32,3 +32,9 @@
 .convKey{display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:12px;margin:13px 0 8px}
 .convKey i{display:inline-block;width:14px;height:12px;border-radius:3px;margin-right:5px;vertical-align:middle}
 #satConv summary{font-weight:600;cursor:pointer;color:#086271;margin-top:12px}
+
+#satLocal{font-size:14px;background:#edf6f5;padding:12px;border-radius:10px;margin:12px 0;color:#113657}
+#satLocal .convTitle{margin-top:0}
+#satLocal summary{cursor:pointer;color:#075764;font-weight:600;margin-top:8px}
+#satLocal .localRow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:7px 0;border-bottom:1px solid #c9e1e0}
+#senales{margin:6px 0}
