@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[reemplazar-despliegue]') }}
 
 jobs:
   turno:
@@ -58,8 +58,11 @@ jobs:
       - name: Actualizar el visor de impacto
         env:
           TZ: America/Guayaquil
+          SOLO_INTERFAZ: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[solo-interfaz]') }}
         run: |
-          python3 impacto/actualizar.py
+          if [[ "$SOLO_INTERFAZ" != true ]] || ! python3 .github/turno.py conservar; then
+            python3 impacto/actualizar.py
+          fi
           python3 .github/turno.py local
 
       - name: Setup Pages

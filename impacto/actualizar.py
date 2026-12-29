@@ -17,7 +17,7 @@ def run():
         params={k:','.join(str(r[j]) for r in group) for k,j in [('latitude','lat'),('longitude','lon')]}
         params.update(hourly='precipitation,soil_moisture_0_to_1cm',models=','.join(models),timezone='America/Guayaquil',past_days=1,forecast_days=7)
         url='https://api.open-meteo.com/v1/forecast?'+urlencode(params,safe=',')
-        items=json.loads(subprocess.check_output(['curl.exe' if os.name=='nt' else 'curl','-fsSL','--retry','2','--max-time','50',url]))
+        items=json.loads(subprocess.check_output(['curl.exe' if os.name=='nt' else 'curl','-fsSL','--retry','2','--max-time','50',url],timeout=160))
         if len(items)!=len(group):raise ValueError('Cobertura parcial')
         for r,item in zip(group,items):
             h=item['hourly']

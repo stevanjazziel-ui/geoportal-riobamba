@@ -51,6 +51,23 @@ def main(mode):
             print('renovar=' + str(renovar).lower(), file=f)
         return
     folder = Path('impacto')
+    if mode == 'conservar':
+        # Únicamente para cambios de interfaz dentro del turno ya validado.
+        def leer(name):
+            with urlopen(BASE + name + '?publicado=' + str(time.time_ns()), timeout=20) as r:
+                return r.read().decode('utf8').strip()
+        raw = leer('pronostico.js')
+        control = json.loads(leer('control.json'))
+        if not validar(raw, control, turno(now), now):
+            sys.exit('Se requiere un nuevo pronóstico')
+        datos = json.loads(raw.split('=', 1)[1][:-1])
+        resumen = {k: control[k] for k in ('stations','updated','last','consensus')}
+        (folder/'pronostico.js').write_text('window.pronostico='+json.dumps(datos, allow_nan=False)+';')
+        (folder/'control.json').write_text(json.dumps(control, allow_nan=False))
+        (folder/'control.js').write_text('window.control='+json.dumps(resumen, allow_nan=False)+';')
+        (folder/'estado.txt').write_text('OK '+datos['checked']+' Turno conservado')
+        print('Se conserva la emisión vigente', datos['checked'])
+        return
     raw = (folder/'pronostico.js').read_text(encoding='utf8')
     if mode == 'local':
         control = json.loads((folder/'control.json').read_text(encoding='utf8'))
