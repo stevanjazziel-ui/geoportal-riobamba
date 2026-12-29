@@ -6,7 +6,7 @@ function crearMonitor(){
  panel.innerHTML=`
  <div class="satTop"><strong>Monitoreo satelital</strong><button id="satUpdate">Actualizar</button></div>
  <div class="satModes"><button data-sat="ir">Nubes</button><button data-sat="rain">Lluvia</button><button data-sat="glm">Rayos</button><button data-sat="wind">Movimiento</button></div>
- <div class="satCard"><b id="satProduct"></b><div id="satTime"></div><div id="satStatus" role="status"></div></div>
+ <div class="satCard"><b id="satProduct"></b><div id="satTime"></div><div id="satStatus" role="status"></div><small id="satChecked"></small></div>
  <div id="satFilm"><div class="satTop"><button id="satPlay">Pausar</button><input id="satRange" type="range" aria-label="Fotograma" min="0" step="1" value="0"></div>
  <label>Opacidad<input type="range" id="satOpacity" min="10" max="100" value="80"></label>
  <img id="satScale" alt="Escala de colores de NASA GIBS"></div>
@@ -29,11 +29,11 @@ function crearMonitor(){
  const credit='<a href="https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs">NASA GIBS</a> · NOAA GOES';
  function pause(){clearInterval(timer);timer=null;play.textContent='Reproducir'}
  function stop(){
-   run++;controller?.abort();clearTimeout(refresh);pause();group.clearLayers();frames=[];
+   run++;busy=false;lastRepair=0;controller?.abort();clearTimeout(refresh);pause();group.clearLayers();frames=[];
    for(const url of blobs.splice(0))URL.revokeObjectURL(url)
  }
- async function request(url,signal){
-   const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(18000)]),cache:url.includes('/default/default/')?'no-store':'default'});
+ async function request(url,signal,method='GET'){
+   const r=await fetch(url,{method,signal:AbortSignal.any([signal,AbortSignal.timeout(18000)]),cache:url.includes('/default/default/')?'no-store':'default'});
    if(!r.ok)throw Error('HTTP '+r.status);return r
  }
  const time=t=>new Date(t).toISOString().slice(0,19)+'Z';
@@ -53,47 +53,95 @@ function crearMonitor(){
  }
  play.onclick=toggle;range.oninput=()=>{pause();show(+range.value)};
  $('#satOpacity').oninput=()=>frames[index]?.layers.forEach(l=>l.setOpacity(+$('#satOpacity').value/100));
- async function images(spec,id,signal){
+ const pollMs=30000;
+ let busy=false,lastRepair=0;
+ const checkTime=()=>new Date().toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil',hourCycle:'h23'});
+ function report(extra=''){
+   const latest=frames.at(-1)?.t;
+   const missing=frames.length<(kind==='ir'?13:7);
+   status.textContent=(latest?'Última imagen hace '+age(latest)+(missing?' · Serie incompleta':'')+(Date.now()-latest>86400000?' · Archivo':''):'Sin imágenes disponibles')+extra;
+   $('#satChecked').textContent='Consulta '+checkTime()+' · Cada 30 s';
+ }
+ async function images(spec,id,signal,manual=false){
    const tile=(t,x)=>nasa+'wmts/epsg3857/best/'+spec[2]+'/default/'+t+'/GoogleMapsCompatible_Level6/6/32/'+x+'.png';
-   const first=await Promise.all([17,18].map(x=>request(tile('default',x),signal)));
+   const count=kind==='ir'?13:7,step=spec[4]*60000;
+   const old=frames.at(-1)?.t||0;
+   const first=await Promise.all([17,18].map(x=>request(tile('default',x),signal,old?'HEAD':'GET')));
+   if(id!==run)return;
    const dates=first.map(r=>Date.parse(r.headers.get('layer-time-actual')));
    let latest=Math.max(...dates);
    if(!Number.isFinite(latest)||latest>Date.now()+300000)throw Error('Fecha');
+   const repair=frames.length<count&&(manual||Date.now()-lastRepair>=180000);
+   if(old&&latest<=old&&!repair){report();return}
    async function frame(t){
-     const layers=await Promise.all([17,18].map(async x=>{
-       const response=dates[x-17]===t?first[x-17]:await request(tile(time(t),x),signal);
-       if(Date.parse(response.headers.get('layer-time-actual'))!==t)throw Error('Hora');
-       const blob=await response.blob();if(signal.aborted)throw Error();
-       const url=URL.createObjectURL(blob);blobs.push(url);
-       const img=new Image();img.src=url;await img.decode();
-       if(img.width!==256||img.height!==256)throw Error();
-       return L.imageOverlay(img,[map.unproject([x*256,33*256],6),map.unproject([(x+1)*256,32*256],6)],{pane:'satWeather'})
+     const parts=await Promise.all([17,18].map(async x=>{
+       const r=dates[x-17]===t?(old?await request(tile('default',x),signal):first[x-17]):await request(tile(time(t),x),signal);
+       if(Date.parse(r.headers.get('layer-time-actual'))!==t)throw Error('Hora');
+       return r.blob()
      }));
-     return {layers,t}
+     if(signal.aborted)throw Error();
+     const urls=parts.map(b=>URL.createObjectURL(b));
+     try{
+       const layers=await Promise.all(urls.map(async(url,i)=>{
+         const img=new Image();img.src=url;await img.decode();
+         if(img.width!==256||img.height!==256)throw Error();
+         return L.imageOverlay(img,[map.unproject([(17+i)*256,33*256],6),map.unproject([(18+i)*256,32*256],6)],{pane:'satWeather'})
+       }));
+       if(signal.aborted)throw Error();
+       blobs.push(...urls);return {layers,t,urls}
+     }catch(e){urls.forEach(url=>URL.revokeObjectURL(url));throw e}
    }
    let last;
-   for(let n=0;n<5&&!signal.aborted;n++){
-     try{last=await frame(latest);break}catch{latest-=spec[4]*60000}
+   for(let n=0;n<5&&latest>old&&!signal.aborted;n++){
+     try{last=await frame(latest);break}catch{latest-=step}
    }
    if(id!==run)return;
-   if(!last)throw Error('Sin imágenes completas');
-   frames=[last];index=0;show(0);
-   $('#satFilm').hidden=false;range.disabled=play.disabled=true;
-   status.textContent='Última imagen hace '+age(latest)+' · Cargando secuencia…';
-   const count=kind==='ir'?12:6,previous=[];
-   let next=1;
-   async function worker(){
-     while(next<=count&&!signal.aborted){
-       const n=next++;
-       try{previous.push(await frame(latest-n*spec[4]*60000))}catch{}
+   if(!last&&!old)throw Error('Sin imágenes completas');
+   if(last){
+     const keep=frames.filter(f=>last.t-f.t<count*step);
+     for(const f of frames)if(!keep.includes(f))for(const url of f.urls){
+       URL.revokeObjectURL(url);blobs.splice(blobs.indexOf(url),1)
+     }
+     group.clearLayers();frames=[...keep,last];index=frames.length-1;
+     range.max=index;range.disabled=play.disabled=!index;$('#satFilm').hidden=false;
+     show(index);report();
+   }else if(!repair){report(' · Esperando toma completa');return}
+   const end=frames.at(-1).t;
+   const gaps=Array.from({length:count-1},(_,i)=>end-(i+1)*step).filter(t=>!frames.some(f=>f.t===t));
+   if(gaps.length){
+     lastRepair=Date.now();
+     if(!old)status.textContent='Última imagen hace '+age(end)+' · Cargando secuencia…';
+     const added=[];
+     async function worker(){
+       while(gaps.length&&!signal.aborted){
+         try{added.push(await frame(gaps.shift()))}catch{}
+       }
+     }
+     await Promise.all([worker(),worker(),worker()]);
+     if(id!==run)return;
+     const currentFrame=frames[index];
+     frames.push(...added);frames.sort((a,b)=>a.t-b.t);
+     index=frames.indexOf(currentFrame);range.max=frames.length-1;
+     range.disabled=play.disabled=frames.length<2;show(index)
+   }
+   report();
+   if(!old&&!timer&&!matchMedia('(prefers-reduced-motion: reduce)').matches)toggle()
+ }
+ async function checkImages(manual=false){
+   if(busy||!active||!specs[kind][2])return;
+   busy=true;clearTimeout(refresh);
+   const id=run,start=Date.now();
+   try{await images(specs[kind],id,controller.signal,manual)}
+   catch(e){
+     if(id!==run)return;
+     report(' · Error de consulta. Reintentando…');
+     if(!frames.length)badge.textContent='Sin datos'
+   }finally{
+     if(id===run){
+       busy=false;
+       refresh=setTimeout(()=>checkImages(),Math.max(1000,pollMs-(Date.now()-start)))
      }
    }
-   await Promise.all([worker(),worker(),worker()]);
-   if(id!==run)return;
-   frames=[...previous.sort((a,b)=>a.t-b.t),last];index=frames.length-1;
-   range.max=index;range.disabled=play.disabled=!index;show(index);
-   status.textContent='Última imagen hace '+age(latest)+(previous.length<count?' · Serie incompleta':'')+(Date.now()-latest>86400000?' · Archivo':'');
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)toggle()
  }
  function library(){
    if(!parser)parser=new Promise((ok,fail)=>{
@@ -158,13 +206,17 @@ function crearMonitor(){
    range.max=0;$('#satFilm').hidden=true;$('#satTime').textContent='';badge.textContent=spec[0];status.textContent='Consultando datos…';
    $('#satSource').href=spec[2]?'https://worldview.earthdata.nasa.gov/':'https://registry.opendata.aws/noaa-goes/';
    if(spec[2])$('#satScale').src=nasa+'legends/'+spec[3]+'_H.svg';
-   try{if(spec[2])await images(spec,id,controller.signal);else await vectors(id,controller.signal)}
+   $('#satChecked').textContent='';
+   if(spec[2])return checkImages();
+   try{await vectors(id,controller.signal)}
    catch(e){if(id===run){status.textContent='Datos no disponibles. Vuelve a intentar.';badge.textContent='Sin datos';console.warn(e)}}
    if(id===run)refresh=setTimeout(()=>{if(active&&!document.hidden)load()},600000)
  }
  panel.querySelectorAll('[data-sat]').forEach(b=>b.onclick=()=>{kind=b.dataset.sat;load()});
- $('#satUpdate').onclick=load;
- document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden)load()});
+ const retry=()=>{if(active&&!document.hidden){if(specs[kind][2])checkImages(true);else load()}};
+ $('#satUpdate').onclick=retry;
+ window.addEventListener('online',retry);
+ document.addEventListener('visibilitychange',retry);
  return on=>{
    if(on===active)return;
    active=on;document.body.classList.toggle('satOpen',on);
