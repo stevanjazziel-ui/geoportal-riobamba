@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sala meteorológica · Riobamba</title>
+<link rel="stylesheet" href="../leaflet.css"><link rel="stylesheet" href="sala.css"></head>
+<body>
+<header><img src="../logo.png" alt="Alcaldía de Riobamba"><h1>Sala meteorológica</h1><a href="../index.html#sat/0601">Volver al visor ↗</a><button id="full">Pantalla completa</button></header>
+<main><section id="stage"><div id="map" aria-label="Mapa meteorológico de Ecuador y Riobamba"></div>
+<div class="tools"><button id="ec">Ecuador</button><button id="rio">Cantón</button><button id="travel">▶ Recorrido</button></div>
+<div class="stamp"><small id="mode">Cargando imágenes</small><strong id="when">—</strong><span id="interval"></span></div>
+</section>
+<aside>
+<small>RIOBAMBA · CHIMBORAZO</small>
+<h2>Monitoreo satelital</h2>
+<label for="source">Secuencia</label>
+<select id="source"><option value="pair">Última coincidencia disponible</option><option value="cloud">Nubes más recientes · GIBS</option><option value="archive">Archivo · 28 dic 2026</option></select>
+<div class="line"><span id="age" role="status">Consultando NASA…</span><button id="refresh">Actualizar</button></div>
+<div class="tabs"><button id="both">Ambas</button><button id="ir">Nubes</button><button id="rain">Lluvia</button></div>
+<div id="cloudBox"><div class="line"><b>Infrarrojo · GOES Este</b><output id="co"></output></div><input type="range" id="cloudAlpha" aria-label="Opacidad de nubes" value="65"><span id="cloudCaption">Nubosidad en escala de grises</span><div class="gradient"></div><div class="ticks"><span>−70</span><span>−50</span><span>−30</span><span>−10</span><span>+30 °C</span></div></div>
+<div id="rainBox"><div class="line"><b>Lluvia estimada · IMERG</b><output id="ro"></output></div><input type="range" id="rainAlpha" aria-label="Opacidad de lluvia" value="90"><div class="rainbar"></div><div class="ticks"><span>0,1</span><span>0,5</span><span>2</span><span>5</span><span>10</span><span>20+ mm/h</span></div></div>
+<label for="place">Encuadrar parroquia</label><select id="place"><option value="">Todo el cantón</option></select>
+<p id="note"></p>
+<details><summary>Fuentes y límites</summary><p>El infrarrojo muestra temperatura de brillo. En la vista combinada, las nubes pasan a gris para distinguir la lluvia. La lluvia se suaviza para facilitar la lectura. IMERG estima la intensidad media de cada intervalo de 30 minutos. Sin color puede faltar información o la intensidad ser inferior a 0,1 mm/h. El zoom no aumenta la resolución de los datos.</p>
+<a href="https://www.earthdata.nasa.gov/gibs">NASA GIBS</a> · <a href="https://registry.opendata.aws/noaa-goes/">NOAA GOES-19</a></details>
+</aside>
+<section class="film"><button id="play" disabled>Reproducir</button><div class="track"><input type="range" id="time" min="0" max="0" value="0" aria-label="Hora de la imagen"><div id="ticks"></div></div>
+<select id="speed" aria-label="Velocidad"><option value="2400">0,5×</option><option selected value="1200">1×</option><option value="600">2×</option></select></section>
+</main><footer>Visualización experimental · Hora continental (UTC−5) · <a href="https://www.inamhi.gob.ec/">Avisos oficiales del INAMHI ↗</a></footer>
+<script src="../leaflet.js"></script><script src="../territorio.js"></script><script src="../lluvia-datos.js"></script><script src="../goes13.js"></script><script src="sala.js"></script></body></html>
