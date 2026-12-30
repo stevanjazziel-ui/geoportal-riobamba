@@ -7,6 +7,20 @@ models='gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless,ukmo_seamless,meteo
 def total(series):
     if len(series)==24 and all(type(x) in (float,int) and math.isfinite(x) and x>=0 for x in series):
         return round(sum(series),3)
+def civil_day(hourly, start):
+    # Open-Meteo etiqueta el final de la hora. 01:00 ... 00:00 del día siguiente.
+    complete = []
+    for model in models:
+        series = hourly.get('precipitation_'+model, [])[start:start+24]
+        if total(series) is not None:
+            complete.append([round(sum(series[k:k+6]), 3) for k in range(0, 24, 6)])
+    if len(complete) < 3:
+        return None
+    return dict(n=len(complete), periods=[
+        dict(mm=round(statistics.mean(part), 4), wet=sum(x >= 0.1 for x in part))
+        for part in zip(*complete)
+    ])
+
 def run():
     now=dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
     day=now.date()+dt.timedelta(days=int(now.hour>=7))
@@ -33,9 +47,11 @@ def run():
                 if len(ok)<3:raise ValueError('Menos de tres modelos completos')
                 return dict(mm=round(statistics.mean(ok),1),n=len(ok),votes=sum(x>=20 for x in ok),values=values)
             days=[sample(start+i*24) for i in range(5)]
+            midnight=h['time'].index(str(day)+'T01:00')
+            civil=[civil_day(h,midnight+i*24) for i in range(5)]
             soil=h['soil_moisture_0_to_1cm_ecmwf_ifs025'][clock]
             if soil is not None and not 0<=soil<=1:raise ValueError('Humedad incompatible')
-            output['zones'][r['cc']]=dict(days=days,soil=None if soil is None else round(soil*100,1),past=sample(clock-23)['mm'])
+            output['zones'][r['cc']]=dict(days=days,civil=civil,soil=None if soil is None else round(soil*100,1),past=sample(clock-23)['mm'])
     if len(output['zones'])!=16:raise ValueError('Cobertura territorial incorrecta')
     dest=root/'pronostico.js'
     tmp=root/('pronostico-'+str(os.getpid())+'.tmp')

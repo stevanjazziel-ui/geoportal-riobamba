@@ -40,3 +40,18 @@
 #forecastDays b,#forecastDays small{font-size:clamp(10px,3.14vw,14px)}
 #forecastMap{min-height:260px;flex:none;height:auto}
 }
+#hourlyRain[hidden]{display:none}
+.partHeading,#parts{display:flex;align-items:center;gap:7px}
+.partHeading{margin:16px 0 5px;justify-content:space-between}
+#parts{margin:10px 0}
+#parts button{flex:1;min-width:0;padding:9px 0}
+#parts b,#parts small{display:block;font-size:14px}
+#parts small{font-size:13px}
+#parts svg{width:47px;display:block;margin:4px auto}
+#parts [aria-pressed=true],#allHours[aria-pressed=true]{background:#e3f6f5;box-shadow:inset 0 0 0 2px #057a84}
+#allHours{font-size:14px;padding:7px 10px;font-weight:600}
+#partPeak{color:#04675d;font-weight:600}
+#agreement{font-size:14px;min-height:2.8em}
+#forecastDays svg{max-height:42px;margin:4px auto}
+#guiaLluvia>article{justify-content:center}
+@media(max-width:840px){#parts{gap:4px}#parts b{font-size:clamp(10px,3.1vw,14px)}#parts small{font-size:clamp(9px,2.8vw,13px)}.partHeading h2{font-size:18px!important}#allHours{font-size:13px}}
