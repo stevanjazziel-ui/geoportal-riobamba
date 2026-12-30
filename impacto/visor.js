@@ -109,7 +109,9 @@ function positionLegend(){
  }
 }
 smallScreen.addEventListener('change',positionLegend)
+const guia=crearGuiaLluvia()
 function render(){
+ guia.actualizar()
  positionLegend()
  monitor(topic==='sat')
  if(topic==='sat'){

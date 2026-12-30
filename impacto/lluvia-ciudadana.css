@@ -1,0 +1,42 @@
+.simpleRain main{position:absolute;visibility:hidden;pointer-events:none;width:100%;top:0;max-height:100%;overflow:hidden}
+.simpleRain .filters label{display:none}
+#guiaLluvia[hidden],#simpleRain[hidden]{display:none}
+#simpleRain{margin:6px 2%;color:#075867;font-weight:650}
+#guiaLluvia{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:auto;max-width:1260px;padding:20px;font:16px/1.4 "Segoe UI",sans-serif}
+#guiaLluvia>section,#guiaLluvia>article{min-width:0;background:white;border-radius:17px;padding:24px;border:1px solid #dce7f0}
+#guiaLluvia>article{background:#e3f1fa;display:flex;flex-direction:column}
+#guiaLluvia h2,#guiaLluvia p{margin:0}
+#guiaLluvia h2{font-size:21px}
+#guiaLluvia .question{font-size:clamp(23px,2.2vw,29px);letter-spacing:-.7px}
+#guiaLluvia label{display:block;font-size:15px;margin:14px 0 6px}
+#par{width:100%;font-size:18px;padding:9px;font-weight:600}
+#forecastSummary{border-radius:13px;background:#0a4367;color:white;margin:16px 0 18px;padding:17px;display:flex;align-items:center;gap:16px}
+#forecastSummary svg{width:77px;flex-shrink:0}
+#forecastSummary strong{display:block;font-size:22px;line-height:1.2;margin-bottom:7px}
+#forecastSummary p{color:#deeff9}
+#forecastDays{display:flex;gap:6px;margin:11px 0 16px}
+#forecastDays button{flex:1;min-width:0;border:1px solid #ccdde6;border-radius:10px;padding:11px 0}
+#forecastDays button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #057a84;background:#e3f6f5;border-color:transparent}
+#forecastDays b,#forecastDays small{display:block;font-size:clamp(12px,1.2vw,15px)}
+#forecastDays small{color:#486783}
+#forecastDays svg{width:60%;display:block;margin:9px auto}
+#forecastMap{width:100%;flex:1;min-height:340px;max-height:510px}
+#forecastMap .zone{fill:#9ecce0;stroke:white;stroke-width:1.2}
+#forecastMap [data-cc],#guiaLluvia summary{cursor:pointer}
+#forecastMap .zone:hover,#forecastMap .sel{fill:#117789}
+#guideTitle{font-size:13px;color:#086976;letter-spacing:1px;font-weight:700}
+#guiaLluvia article p,#rainDesc,#guiaLluvia .tip,#guiaLluvia details{font-size:14px;color:#36586f}
+#rainDesc{padding:10px 0}
+#guiaLluvia .tip{border-top:1px solid #bed7e6;padding:12px 0}
+#detailRain,#guiaLluvia summary{font-weight:650;color:#00696e}
+@media(max-width:840px){
+#guiaLluvia{display:block;padding:10px}
+#guiaLluvia>article{margin-top:12px;padding:14px}
+#guiaLluvia>section{padding:14px}
+#forecastSummary{padding:14px;gap:10px}
+#forecastSummary svg{width:52px}
+#forecastSummary strong{font-size:19px}
+#forecastDays{gap:3px}
+#forecastDays b,#forecastDays small{font-size:clamp(10px,3.14vw,14px)}
+#forecastMap{min-height:260px;flex:none;height:auto}
+}
