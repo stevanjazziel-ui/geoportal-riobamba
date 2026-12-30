@@ -21,6 +21,45 @@ def civil_day(hourly, start):
         for part in zip(*complete)
     ])
 
+def chances(item, row, day):
+    # ECMWF IFS 0.25°, control y 50 perturbaciones. Se exige el conjunto completo.
+    if (item['utc_offset_seconds'] != -18000 or abs(item['latitude']-row['lat']) > .3
+            or abs(item['longitude']-row['lon']) > .3):
+        raise ValueError('Ubicación u hora del conjunto incompatible')
+    h = item['hourly']
+    keys = ['rain'] + [f'rain_member{i:02}' for i in range(1,51)]
+    if any(item['hourly_units'].get(k) != 'mm' for k in keys):
+        raise ValueError('Faltan miembros o unidades de lluvia')
+    start = dt.datetime.combine(day, dt.time(1))
+    offset = h['time'].index(start.isoformat(timespec='minutes'))
+    expected = [(start+dt.timedelta(hours=i)).isoformat(timespec='minutes') for i in range(120)]
+    if h['time'][offset:offset+120] != expected:
+        raise ValueError('Fechas de lluvia incompatibles')
+    result = []
+    for j in range(offset, offset+120, 6):
+        samples = [h[k][j:j+6] for k in keys]
+        if any(len(a)!=6 or any(type(x) not in (float,int) or not math.isfinite(x) or x<0 for x in a) for a in samples):
+            result.append(None)
+        else:
+            result.append(sum(round(sum(a), 6) >= 0.1 for a in samples))
+    return result
+
+def add_chances(group, output, day):
+    params = {k:','.join(str(r[j]) for r in group) for k,j in [('latitude','lat'),('longitude','lon')]}
+    params.update(hourly='rain', models='ecmwf_ifs025', timezone='America/Guayaquil', forecast_days=7)
+    url = 'https://ensemble-api.open-meteo.com/v1/ensemble?'+urlencode(params,safe=',')
+    items = json.loads(subprocess.check_output(['curl.exe' if os.name=='nt' else 'curl','-fsSL','--retry','1','--max-time','35',url],timeout=80))
+    if len(items)!=len(group):
+        raise ValueError('Cobertura incompleta del conjunto')
+    for idx,(row,item) in enumerate(zip(group,items)):
+        if item.get('location_id',idx)!=idx:
+            raise ValueError('Punto desordenado')
+        counts = chances(item,row,day)
+        for i,a in enumerate(output['zones'][row['cc']]['civil']):
+            if a:
+                for k,part in enumerate(a['periods']):
+                    part['rainMembers'] = counts[i*4+k]
+
 def run():
     now=dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
     day=now.date()+dt.timedelta(days=int(now.hour>=7))
@@ -52,6 +91,10 @@ def run():
             soil=h['soil_moisture_0_to_1cm_ecmwf_ifs025'][clock]
             if soil is not None and not 0<=soil<=1:raise ValueError('Humedad incompatible')
             output['zones'][r['cc']]=dict(days=days,civil=civil,soil=None if soil is None else round(soil*100,1),past=sample(clock-23)['mm'])
+        try:
+            add_chances(group,output,day)
+        except (ValueError, KeyError, TypeError, subprocess.SubprocessError, OSError) as exc:
+            print('::warning::Probabilidad de lluvia no disponible:',exc)
     if len(output['zones'])!=16:raise ValueError('Cobertura territorial incorrecta')
     dest=root/'pronostico.js'
     tmp=root/('pronostico-'+str(os.getpid())+'.tmp')
