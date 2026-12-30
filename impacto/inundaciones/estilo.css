@@ -4,3 +4,7 @@
 .viewButtons,.zoomRow{display:flex;gap:5px;margin-bottom:12px}.viewButtons button,.zoomRow button{flex:1;font-size:14px;padding:8px 4px}
 .zoomRow button{font-size:13px}.heatKey{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:13px;margin:12px 0}.heatKey span{display:flex;align-items:center;gap:6px}.heatKey i{width:13px;height:13px;flex-shrink:0;border:1px solid #243f4c42;border-radius:50%}.heatKey span:nth-child(n+5) i{border-radius:2px}
 .leaflet-heat-pane path.heatRing,.leaflet-heat-pane path.heatCore{pointer-events:none}
+
+/* El foco de teclado sigue el perímetro de la geometría en Leaflet. */
+#map .leaflet-overlay-pane svg path.leaflet-interactive:focus{outline:none}
+#map .leaflet-overlay-pane svg path.leaflet-interactive:focus-visible{filter:drop-shadow(0 0 2px #ffb52e)}

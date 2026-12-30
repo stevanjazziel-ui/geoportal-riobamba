@@ -53,7 +53,7 @@ function style(f){
 }
 const polygons=L.geoJSON(territorio,{style,onEachFeature(f,l){
  const r=f.properties
- shapes[r.cc]=l;l.on('click',()=>{if(!map.getContainer().classList.contains('cloudFixed')&&(!filter||r.flag))select(r)})
+ shapes[r.cc]=l;l.on('click',()=>{if(!map.getContainer().classList.contains('rainMap')&&!map.getContainer().classList.contains('cloudFixed')&&(!filter||r.flag))select(r)})
  l.bindTooltip(()=>topic==='sat'?r.c:'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
 }}).addTo(map)
 const labels=L.layerGroup()
@@ -88,7 +88,8 @@ function render(){
    for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.key==='sat')
    for(const l of Object.values(overlays))l.remove()
    markers.remove();polygons.setStyle(f=>({fillOpacity:.01,color:f.properties===current?'#fb2752':'#0e455a',weight:f.properties===current?3:1.5}))
-   place();location.replace('#sat/'+(current?.cc||'0601')+(document.querySelector('[data-sat=track][aria-pressed=true]')?'/track':document.querySelector('[data-sat=conv][aria-pressed=true]')?'/conv':''));return
+   if(monitor.rain)monitor.rain.highlight();
+   place();location.replace('#sat/'+(current?.cc||'0601')+(document.querySelector('[data-sat=track][aria-pressed=true]')?'/track':document.querySelector('[data-sat=rain][aria-pressed=true]')?'/rain':document.querySelector('[data-sat=conv][aria-pressed=true]')?'/conv':''));return
  }
  for(const r of rows){
   const days=day<0?r.days:[r.days[day]]
