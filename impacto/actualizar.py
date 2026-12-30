@@ -101,10 +101,43 @@ def run():
     tmp.write_text('window.pronostico='+json.dumps(output,allow_nan=False,separators=(',',':'))+';',encoding='utf8')
     tmp.replace(dest)
     print(output['checked'],output['time'],len(output['zones']))
+def recent_package():
+    # Solo para una publicación que incluye una descarga nueva. Los horarios
+    # programados siguen consultando las fuentes directamente.
+    if os.getenv('GITHUB_EVENT_NAME') != 'push':
+        return False
+    try:
+        data=json.loads((root/'pronostico.js').read_text(encoding='utf8').strip().split('=',1)[1][:-1])
+        now=dt.datetime.now(dt.timezone(dt.timedelta(hours=-5)))
+        issued=dt.datetime.fromisoformat(data['checked'])
+        if not 0 <= (now-issued).total_seconds() < 3600:
+            return False
+        if any(issued < now.replace(hour=h,minute=0,second=0,microsecond=0) <= now for h in (7,20)):
+            return False
+        if set(data['zones'])!={f'{i:02}' for i in range(1,17)} or data['models']!=models:
+            return False
+        for z in data['zones'].values():
+            if len(z['civil'])!=5 or len(z['days'])!=5:
+                return False
+            for a in z['civil']:
+                if not a or len(a['periods'])!=4 or not 3<=a['n']<=6:
+                    return False
+                for part in a['periods']:
+                    n=part.get('rainMembers')
+                    if type(n)!=int or not 0<=n<=51 or not math.isfinite(part['mm']) or part['mm']<0:
+                        return False
+        return data['checked']
+    except (ValueError,TypeError,KeyError,AttributeError,IndexError,OSError):
+        return False
+
 if __name__=='__main__':
     try:
-        run()
-        (root/'estado.txt').write_text('OK '+dt.datetime.now().isoformat())
+        package=recent_package()
+        if package:
+            print('Descarga incluida en la publicación',package)
+        else:
+            run()
+        (root/'estado.txt').write_text('OK '+(package or dt.datetime.now().isoformat()))
     except Exception as exc:
         (root/'estado.txt').write_text(str(dt.datetime.now())+' Sin renovar. '+str(exc),encoding='utf8')
         if os.getenv('GITHUB_ACTIONS')!='true':
