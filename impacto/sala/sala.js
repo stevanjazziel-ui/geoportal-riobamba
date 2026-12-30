@@ -76,7 +76,7 @@ async function mosaic(parts,rain){
   const smooth=canvas(1024,512)
   smooth.filter='blur(2.5px)'
   smooth.drawImage(ctx.canvas,0,0)
-  return smooth.canvas.toDataURL()
+  return {url:smooth.canvas.toDataURL(),pixels:p}
  }
  return ctx.canvas.toDataURL()
 }
@@ -115,14 +115,14 @@ function style(){
 }
 function draw(i){
  if(!seq[i])return
- idx=i;const f=seq[i];$('time').value=i
+ idx=i;const f=seq[i];updatePoint(f);$('time').value=i
  $('mode').textContent=f.archive?'ARCHIVO · GOES-19 / IMERG':kind==='cloud'?'NUBES · NASA GIBS':'HORARIO COMÚN · NASA GIBS'
  $('when').textContent=fmt(f.t).slice(0,10).split('-').reverse().join('/')+' · '+hour(f.t)
  $('interval').textContent=view==='ir'?'Inicio del barrido':'Lluvia '+hour(f.t)+' – '+hour(f.t+half)
  const irBox=f.archive?[[4+.5/55,-85-.5/55],[4-659.5/55,-85+759.5/55]]:box
  layers.forEach(l=>l.clearLayers())
  if(view!=='rain')L.imageOverlay(f.ir,irBox,{opacity:+$('cloudAlpha').value/100,pane:'clouds'}).addTo(layers[0])
- if(view!=='ir'&&f.rain)L.imageOverlay(f.rain,box,{opacity:+$('rainAlpha').value/100,pane:'showers'}).addTo(layers[1])
+ if(view!=='ir'&&f.rain)L.imageOverlay(f.rain.url,box,{opacity:+$('rainAlpha').value/100,pane:'showers'}).addTo(layers[1])
 }
 function stopTour(){clearTimeout(window.trip);tour=false;map.stop();$('travel').textContent='▶ Recorrido'}
 function playback(on){
@@ -147,6 +147,15 @@ function age(){
 }
 async function load(manual=false){
  const source=$('source').value,token=++generation,change=kind!==source
+ const tracking=['tracks','example'].includes(source)
+ if(change){
+  exitTracks();dot.remove();map.closePopup()
+  $('point').textContent=''
+  $('routes').hidden=!tracking
+  document.querySelector('.tabs').hidden=tracking
+  document.querySelector('.film').hidden=tracking
+  $('travel').hidden=tracking
+ }
  busy=true;lastCheck=Date.now();$('refresh').disabled=true
  if(change){
   stopTour();playback(false);seq=[];kind=source;controls();layers.forEach(l=>l.clearLayers())
@@ -155,6 +164,11 @@ async function load(manual=false){
  }
  if(change||manual)$('note').textContent='Verificando imágenes y horarios…'
  try{
+  if(tracking){
+   $('cloudBox').hidden=$('rainBox').hidden=true
+   await trackFrame(source,token)
+   return
+  }
   let next=[],missing=0
   if(source==='archive'){
    const list=await readArchive()
@@ -184,6 +198,11 @@ async function load(manual=false){
   $('note').textContent=(missing?'Intervalos ausentes: '+missing+'. ':'')+(source==='archive'?'Episodio del 28 de diciembre de 2026. El recorrido acerca el mapa al cantón mientras avanza la secuencia.':source==='pair'?'Nubes al inicio de cada intervalo de lluvia. La última coincidencia puede tener varias horas de retraso.':'Solo infrarrojo. Las nubes frías no confirman lluvia en superficie.')
  }catch{
   if(token!==generation)return
+  if(tracking){
+   exitTracks();$('age').textContent='Sin análisis reciente';$('when').textContent='—';$('interval').textContent='';$('mode').textContent='SIN TRAYECTORIA'
+   $('note').textContent='Sin barrido verificado en los últimos 30 minutos. Selecciona el archivo para ver un ejemplo fechado.'
+   return
+  }
   $('note').textContent=seq.length?'No se pudo actualizar. Se conserva la última serie.':'Sin imágenes verificadas. Reintenta o selecciona el archivo del 28 de diciembre.'
   if(!seq.length){$('age').textContent='Sin datos';$('mode').textContent='SIN SECUENCIA'}
  }finally{if(token===generation){busy=false;$('refresh').disabled=false}}
@@ -192,9 +211,9 @@ for(const k of ['ir','rain','both'])$(k).onclick=()=>{view=k;style();draw(idx)}
 for(const id of ['cloudAlpha','rainAlpha'])$(id).oninput=()=>{style();draw(idx)}
 $('source').onchange=()=>load()
 $('refresh').onclick=()=>load(true)
-$('ec').onclick=()=>{stopTour();$('place').value='';fit(country)}
-$('rio').onclick=()=>{stopTour();$('place').value='';fit(canton.getBounds())}
-$('place').onchange=()=>{stopTour();fit((zones.get($('place').value)||canton).getBounds())}
+$('ec').onclick=()=>{stopTour();$('place').value='';updatePoint(seq[idx]);fit(country)}
+$('rio').onclick=()=>{stopTour();$('place').value='';updatePoint(seq[idx]);fit(canton.getBounds())}
+$('place').onchange=()=>{stopTour();updatePoint(seq[idx]);fit((zones.get($('place').value)||canton).getBounds())}
 $('time').oninput=()=>{stopTour();playback(false);draw(+$('time').value)}
 $('play').onclick=()=>{stopTour();playback(!timer)}
 $('speed').onchange=()=>{if(tour){$('travel').click();$('travel').click()}else playback(!!timer)}
@@ -211,9 +230,15 @@ $('full').hidden=!document.fullscreenEnabled
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'}
 function poll(){
+ if(kind==='tracks'&&scan&&Date.now()-scan.end>1800000){
+  exitTracks();$('age').textContent='Análisis vencido';$('when').textContent='—';$('interval').textContent=''
+  $('mode').textContent='SIN TRAYECTORIA';$('note').textContent='Se requiere un barrido reciente.'
+ }
  age()
- if(!busy&&!tour&&!document.hidden&&kind!=='archive'&&Date.now()-lastCheck>=60000)load()
+ if(!busy&&!tour&&!document.hidden&&kind!=='archive'&&kind!=='example'&&Date.now()-lastCheck>=60000)load()
 }
 document.addEventListener('visibilitychange',poll);setInterval(poll,15000)
-if(location.hash==='#archivo')$('source').value='archive'
-load()
+window.addEventListener('DOMContentLoaded',()=>{
+ if(location.hash==='#archivo')$('source').value='archive'
+ load()
+})

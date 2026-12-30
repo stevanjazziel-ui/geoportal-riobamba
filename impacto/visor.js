@@ -46,19 +46,36 @@ for(const [y,x,label,kind,exposed,cc] of territorio.sites){
 }
 const palette=['#e5f3f4','#a3dcd7','#50bdb5','#128887','#08495c']
 let cuts=[]
+const rainScale=['#eff5f9','#a6dff9','#49acd9','#2464ba','#352483']
+const rainPeriod=()=>day<0?'5 días · '+date(pronostico.time[0])+' – '+date(pronostico.time[4]):date(pronostico.time[day])+' · 24 h'
+const rainValue=r=>Number.isFinite(r.rain)?fmt(r.rain)+' mm':'Sin dato'
+
 const primary=()=>topics[topic][1]
 function style(f){
  const r=f.properties,v=r[primary()],sel=r===current
+ if(topic==='lluvia')return {weight:sel?3:1.3,color:sel?'#f87918':'#25486c',fillColor:Number.isFinite(v)?rainScale[cuts.filter(n=>v>n).length]:'#959ca5',fillOpacity:filter&&!r.flag ? .04:.82}
  return {weight:sel?3:1.1,color:sel?'#d62750':'#325375',fillColor:Number.isFinite(v)?palette[cuts.filter(n=>v>n).length]:'#ddd',fillOpacity:filter&&!r.flag ? .02 : overlays[topic]&&!filter ? .13 : .64}
 }
 const polygons=L.geoJSON(territorio,{style,onEachFeature(f,l){
  const r=f.properties
  shapes[r.cc]=l;l.on('click',()=>{if(!map.getContainer().classList.contains('rainMap')&&!map.getContainer().classList.contains('cloudFixed')&&(!filter||r.flag))select(r)})
- l.bindTooltip(()=>topic==='sat'?r.c:'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
+ l.bindTooltip(()=>topic==='sat'?r.c:topic==='lluvia'?'<b>'+r.c+' · '+rainValue(r)+'</b><br>'+rainPeriod():'<b>'+r.c+'</b><br>'+topics[topic][2]+': '+fmt(r[primary()])+'<br>Lluvia prevista: '+fmt(r.rain)+' mm',{sticky:true})
 }}).addTo(map)
 const labels=L.layerGroup()
 function place(){
  labels.clearLayers()
+ if(topic==='lluvia'){
+  const occupied=[],size=map.getSize()
+  for(const r of [...rows].sort((a,b)=>Number(b===current)-Number(a===current)||b.rain-a.rain)){
+   if(filter&&!r.flag||r!==current&&r.tipo!=='Rural'&&map.getZoom()<12)continue
+   const pos=[r.lat,r.lon],pt=map.latLngToContainerPoint(pos)
+   const distance=smallScreen.matches?63:77
+   if(pt.x<0||pt.y<0||pt.x>size.x||pt.y>size.y||occupied.some(q=>Math.abs(q.x-pt.x)<distance&&Math.abs(q.y-pt.y)<(smallScreen.matches?32:39)))continue
+   occupied.push(pt)
+   L.tooltip({permanent:true,direction:'center',className:'maplabel rainValue',interactive:false}).setLatLng(pos).setContent(r.c+'<br><strong>'+rainValue(r)+'</strong>').addTo(labels)
+  }
+  return
+ }
  if(topic==='sat'&&document.querySelector('#track:not([hidden])')&&map.getZoom()<11)return
  if(map.getContainer().classList.contains('cloudFixed')&&map.getZoom()<10.5){
    L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([-1.650833,-78.685214]).setContent('Riobamba').addTo(labels)
@@ -67,7 +84,7 @@ function place(){
  for(const r of rows)if((map.getZoom()>12||r.tipo==='Rural'||r===current)&&(!filter||r.flag))
  L.tooltip({permanent:true,direction:'center',className:'maplabel',interactive:false}).setLatLng([r.lat,r.lon]).setContent(r.c).addTo(labels)
 }
-labels.addTo(map);map.on('zoomend',place)
+labels.addTo(map);map.on('zoomend',place);map.on('moveend',()=>{if(topic==='lluvia')place()})
 town.add(new Option('Todo el cantón',''))
 for(const r of [...rows].sort((a,b)=>a.c.localeCompare(b.c,'es')))town.add(new Option(r.c,r.cc))
 town.onchange=()=>select(rows.find(r=>r.cc===town.value))
@@ -81,7 +98,19 @@ const date=s=>new Date(s+'T12:00:00').toLocaleDateString('es-EC',{day:'numeric',
 const stamp=new Date(pronostico.checked)
 $('#period').textContent='Riobamba · '+date(pronostico.time[0])+' – '+date(pronostico.time[4])+' · Consulta '+stamp.toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'short',timeStyle:'short'})
 const monitor=crearMonitor()
+const smallScreen=matchMedia('(max-width:650px)')
+const legendParent=$('#legend').parentNode
+function positionLegend(){
+ const node=$('#legend')
+ if(topic==='lluvia'&&smallScreen.matches){
+  $('#map').after(node);node.classList.add('below')
+ }else if(node.classList.contains('below')){
+  legendParent.prepend(node);node.classList.remove('below')
+ }
+}
+smallScreen.addEventListener('change',positionLegend)
 function render(){
+ positionLegend()
  monitor(topic==='sat')
  if(topic==='sat'){
    filter=false
@@ -93,14 +122,15 @@ function render(){
  }
  for(const r of rows){
   const days=day<0?r.days:[r.days[day]]
-  r.rain=+sum(days,'mm').toFixed(1);r.peak=Math.max(...days.map(d=>d.mm))
+  r.rain=days.every(d=>Number.isFinite(d.mm))?+sum(days,'mm').toFixed(1):null;r.peak=Math.max(...days.map(d=>d.mm))
   const states=(day<0?[0,1,2,3,4]:[day]).map(i=>signal(r,i))
   r.repeated=states.includes('Persistente')
   r.watch=states.includes('Seguimiento')||states.includes('Sin antecedente')
   r.flag=r.repeated||r.watch
  }
- const t=topics[topic],k=primary(),all=rows.filter(r=>!filter||r.flag),chosen=current?[current]:all
+ const t=[...topics[topic]],k=primary(),all=rows.filter(r=>!filter||r.flag),chosen=current?[current]:all
  const days=pronostico.time.map((v,i)=>({mm:avg(chosen.map(r=>r.days[i]),'mm')}))
+ if(topic==='lluvia')t[2]=(current?'Acumulado previsto':'Promedio de acumulados')+' (mm)'
  const get=field=>!chosen.length||field==='dm'?null:['rain','past','soil'].includes(field)?avg(chosen,field):field==='peak'?Math.max(...days.map(d=>d.mm)):sum(chosen,field)
  location.replace('#'+topic+'/'+(current?.cc||'0601'))
  for(const b of document.querySelectorAll('nav button'))b.classList.toggle('active',b.dataset.key===topic)
@@ -111,7 +141,7 @@ function render(){
  const scope=current?[current]:rows
  const repeated=scope.filter(r=>r.repeated),watch=scope.filter(r=>r.watch)
  const names=a=>a.length?a.map(r=>r.c).join(', '):'Ninguna'
- h+='<p>'+notes[topic]+'</p>'
+ h+='<p>'+(topic==='lluvia'?rainPeriod()+'. 1 mm equivale a 1 litro de agua por m². El filtro muestra dónde al menos la mitad de los modelos prevé 20 mm o más en un día del periodo.':notes[topic])+'</p>'
  if(!archived()){
   h+='<div class="tracking"><b>Lluvia fuerte · '+(day<0?'5 días':date(pronostico.time[day]))+'</b>'
   h+='<p>Señal persistente · '+names(repeated)+'</p><p>En seguimiento · '+names(watch)+'</p>'
@@ -131,11 +161,15 @@ function render(){
  $('#stamp').textContent=(current?'Modelos con ≥20 mm / disponibles':'Media de puntos · Parroquias con señal / consultadas')+' · 07:00 a 07:00. '+(current&&day>=0?signal(current,day)+'. ':'')+'La señal persistente requiere dos horizontes consecutivos.'
  $('#warning').textContent=Date.now()-stamp>25*36e5?'Datos de hace más de 25 horas. Revise las fechas.':''
  const maxVal=Math.max(...rows.map(r=>r[k]))
- cuts=[0,.25,.5,.75].map(n=>+(maxVal*n).toFixed(2))
+ cuts=topic==='lluvia'?(day<0?[0,10,25,50]:[0,5,10,20]):[0,.25,.5,.75].map(n=>+(maxVal*n).toFixed(2))
  const layer=!filter&&overlays[topic]
  let desc=layer?'<b>'+({inund:'Amenaza de inundación',mm:'Movimientos en masa',acc:'Red provincial'})[topic]+'</b><div><i style="background:'+({inund:'#0e6fcf',mm:'#b04c14',acc:'#50208e'})[topic]+'"></i>'+(topic==='acc'?'Vías':'Alta y muy alta')+'</div>':'<b>'+t[2]+'</b>'+palette.map((c,i)=>'<div><i style="background:'+c+'"></i>'+(i?'Más de '+fmt(cuts[i-1]):'0')+(i&&i<4?' a '+fmt(cuts[i]):'')+'</div>').join('')
  if(topic==='serv')desc+='<div>🟡 Educación · 🔵 Salud<br>Borde rojo en zona de amenaza</div>'
- $('#legend').innerHTML=desc+'<label><input type="checkbox" '+(filter?'checked':'')+(archived()?' disabled':'')+'> Ambas señales de lluvia</label>'
+ if(topic==='lluvia'){
+  desc='<b>Lluvia acumulada prevista</b><div>'+rainPeriod()+'</div>'+rainScale.map((c,i)=>'<div><i style="background:'+c+'"></i>'+(i===0?'0':i===4?'Más de '+cuts[3]:'Más de '+cuts[i-1]+' a '+cuts[i])+' mm</div>').join('')
+  if(rows.some(r=>!Number.isFinite(r.rain)))desc+='<div>Gris · Sin dato</div>'
+ }
+ $('#legend').innerHTML=desc+'<label><input type="checkbox" '+(filter?'checked':'')+(archived()?' disabled':'')+'> '+(topic==='lluvia'?'Solo parroquias con señal de lluvia fuerte':'Ambas señales de lluvia')+'</label>'
  $('#legend input').onchange=e=>{filter=e.target.checked;select()}
  for(const l of Object.values(overlays))l.remove()
  markers.remove();polygons.setStyle(style)
