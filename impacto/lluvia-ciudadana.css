@@ -120,3 +120,9 @@
 #forecastSummary svg{display:none}
 #agreement,#rainDesc{font-size:11px}
 }
+
+/* La selección sigue la forma de la parroquia, sin el rectángulo del SVG. */
+.leaflet-container .leaflet-overlay-pane svg path.leaflet-interactive:focus{outline:none}
+.leaflet-container .leaflet-overlay-pane svg path.leaflet-interactive:focus-visible{filter:drop-shadow(0 0 3px #ffb52e);stroke:#154465;stroke-width:3px}
+.leaflet-container:focus:not(:focus-visible),.leaflet-container .leaflet-marker-icon:focus:not(:focus-visible){outline:none}
+#forecastMap .rainPin:focus-visible{outline:3px solid #15536d;outline-offset:2px;border-radius:8px}

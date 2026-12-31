@@ -42,6 +42,29 @@ def publico(minimo):
         print('No se pudo confirmar el turno publicado', type(exc).__name__)
         return False
 
+def archivar_franjas(control, datos, now):
+    # Conservar los numeradores originales. Un dato ausente nunca equivale a cero.
+    historial = control.setdefault('rain6h51', {})
+    for stamp in list(historial):
+        if dt.datetime.fromisoformat(stamp) < now - dt.timedelta(days=365):
+            del historial[stamp]
+    stamp = datos['checked']
+    if stamp in historial:
+        return
+    zonas = {}
+    for cc, zona in datos['zones'].items():
+        serie = []
+        for dia in zona.get('civil', []):
+            partes = (dia or {}).get('periods', [])
+            valores = [p.get('rainMembers') for p in partes]
+            if len(valores) != 4:
+                valores = [None]*4
+            serie.extend(n if type(n) is int and 0 <= n <= 51 else None for n in valores)
+        if len(serie) == 4*len(datos['time']) and any(n is not None for n in serie):
+            zonas[cc] = serie
+    if zonas:
+        historial[stamp] = dict(dates=datos['time'], zones=zonas)
+
 def main(mode):
     now = dt.datetime.now(TZ)
     if mode == 'decidir':
@@ -74,6 +97,8 @@ def main(mode):
         if (not (folder/'estado.txt').read_text(encoding='utf8').startswith('OK ')
                 or not validar(raw, control, turno(now), now)):
             sys.exit('No se publicará una actualización incompleta o anterior al turno')
+        archivar_franjas(control, json.loads(raw.strip().split('=',1)[1][:-1]), now)
+        (folder/'control.json').write_text(json.dumps(control, allow_nan=False, separators=(',',':')), encoding='utf8')
     elif mode == 'publico':
         stamp = dt.datetime.fromisoformat(json.loads(raw.strip().split('=',1)[1][:-1])['checked'])
         for wait in (0, 10, 20, 30, 45):
